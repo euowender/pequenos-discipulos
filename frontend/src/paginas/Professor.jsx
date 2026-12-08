@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api, del, post } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
-import { formatarPercentual } from '../util.js';
+import { dataLocalIso, formatarPercentual } from '../util.js';
 import { CartaoAviso } from './compartilhados.jsx';
 
-function hojeIso() { return new Date().toISOString().slice(0, 10); }
+function hojeIso() { return dataLocalIso(); }
 
 export function TurmasProfessor() {
   const [turmas, setTurmas] = useState([]);

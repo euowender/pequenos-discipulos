@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  formatarMoeda, formatarData, mascaraCpf, mascaraTelefone, cpfValido, mediaPonderada, situacaoNota,
+  formatarMoeda, formatarData, formatarDataHora, dataLocalIso, mascaraCpf, mascaraTelefone, cpfValido, mediaPonderada, situacaoNota,
   destinoPorPapel, formatarPercentual, percentualProgresso, gradeCalendario, intervaloDoMes,
   serieEvolucao, escalaBarras, rotuloMes,
 } from './util.js';
@@ -14,6 +14,43 @@ describe('formatarMoeda', () => {
 describe('formatarData', () => {
   it('converte ISO para dd/mm/aaaa', () => { expect(formatarData('2026-03-10')).toBe('10/03/2026'); });
   it('vazio vira travessão', () => { expect(formatarData('')).toBe('—'); });
+});
+
+describe('formatarDataHora (fuso horário)', () => {
+  const SP = 'America/Sao_Paulo';
+
+  it('converte o instante UTC para o horário de Brasília', () => {
+    // Regressão: o mural mostrava 19:23 (UTC) em vez de 16:23 (Brasília).
+    expect(formatarDataHora('2026-12-08T19:23:00Z', SP)).toBe('08/12/2026 às 16:23');
+  });
+
+  it('trata ISO sem fuso como UTC (serialização do SQLite)', () => {
+    expect(formatarDataHora('2026-12-08T19:23:00', SP)).toBe('08/12/2026 às 16:23');
+  });
+
+  it('respeita a virada do dia no fuso local', () => {
+    expect(formatarDataHora('2026-12-09T02:30:00Z', SP)).toBe('08/12/2026 às 23:30');
+  });
+
+  it('aceita deslocamento explícito', () => {
+    expect(formatarDataHora('2026-12-08T19:23:00+00:00', SP)).toBe('08/12/2026 às 16:23');
+  });
+
+  it('data sem hora cai para a data simples', () => {
+    expect(formatarDataHora('2026-03-10', SP)).toBe('10/03/2026');
+  });
+
+  it('vazio vira travessão', () => {
+    expect(formatarDataHora('', SP)).toBe('—');
+    expect(formatarDataHora(null, SP)).toBe('—');
+  });
+});
+
+describe('dataLocalIso', () => {
+  it('usa os componentes locais da data, sem virar o dia em UTC', () => {
+    expect(dataLocalIso(new Date(2026, 11, 8, 23, 30))).toBe('2026-12-08');
+    expect(dataLocalIso(new Date(2026, 0, 5, 0, 5))).toBe('2026-01-05');
+  });
 });
 
 describe('mascaraCpf', () => {

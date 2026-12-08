@@ -53,12 +53,30 @@ export function destinoPorPapel(papel) {
   return '/aluno';
 }
 
-export function formatarDataHora(iso) {
+// O backend guarda os instantes em UTC (DateTime.UtcNow); a exibição converte
+// para o fuso do navegador. Textos ISO sem fuso (serialização do SQLite) são
+// tratados como UTC. O parâmetro `fuso` existe para os testes fixarem o fuso.
+export function formatarDataHora(iso, fuso) {
   if (!iso) return '—';
-  const texto = String(iso);
-  const data = formatarData(texto);
-  const hora = texto.slice(11, 16);
-  return /^\d{2}:\d{2}$/.test(hora) ? `${data} às ${hora}` : data;
+  let texto = String(iso).trim();
+  if (!texto.includes('T') && !texto.includes(' ')) return formatarData(texto); // só data (DateOnly)
+  if (texto.includes(' ') && !texto.includes('T')) texto = texto.replace(' ', 'T');
+  const comFuso = /([zZ]|[+-]\d{2}:?\d{2})$/.test(texto) ? texto : `${texto}Z`;
+  const instante = new Date(comFuso);
+  if (Number.isNaN(instante.getTime())) return formatarData(texto);
+  const opcoes = fuso ? { timeZone: fuso } : {};
+  const data = instante.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', ...opcoes });
+  const hora = instante.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...opcoes });
+  return `${data} às ${hora}`;
+}
+
+// Data local (fuso do navegador) em yyyy-mm-dd. toISOString() usa UTC e,
+// depois das 21h em Brasília, já devolveria o dia seguinte.
+export function dataLocalIso(data = new Date()) {
+  const d = data instanceof Date ? data : new Date(data);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
 // Aceita fração (0–1) ou percentual (0–100) e devolve texto como "85%".

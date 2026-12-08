@@ -1,28 +1,46 @@
 ﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
 namespace GestaoTeologia.Api.Migrations
 {
-    /// <inheritdoc />
+    /// Migration gerada com o provider Npgsql (produção/Neon) via AppDbContextFactory
+    /// e adaptada para os dois providers: os tipos de coluna são escolhidos pelo
+    /// ActiveProvider (PostgreSQL: timestamp with time zone, date, numeric, boolean,
+    /// identity; SQLite local: TEXT/INTEGER com autoincrement). O ID da migration é
+    /// o original, já registrado no histórico dos bancos existentes.
     public partial class Inicial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // Tipos por provider: PostgreSQL (produção) usa timestamp with time zone,
+            // date, numeric e boolean; SQLite (dev local) usa TEXT/INTEGER. Fixar o
+            // tipo na operação evita que o model do snapshot (Npgsql) vaze tipos do
+            // PostgreSQL para o SQLite e vice-versa.
+            var npgsql = migrationBuilder.ActiveProvider == "Npgsql.EntityFrameworkCore.PostgreSQL";
+            var tipoInteiro = npgsql ? "integer" : "INTEGER";
+            var tipoTexto = npgsql ? "text" : "TEXT";
+            var tipoDataHora = npgsql ? "timestamp with time zone" : "TEXT";
+            var tipoData = npgsql ? "date" : "TEXT";
+            var tipoBool = npgsql ? "boolean" : "INTEGER";
+            var tipoDecimal102 = npgsql ? "numeric(10,2)" : "TEXT";
+            var tipoDecimal42 = npgsql ? "numeric(4,2)" : "TEXT";
             migrationBuilder.CreateTable(
                 name: "Alunos",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                    Id = table.Column<int>(type: tipoInteiro, nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
                         .Annotation("Sqlite:Autoincrement", true),
-                    Nome = table.Column<string>(type: "TEXT", nullable: false),
-                    Cpf = table.Column<string>(type: "TEXT", nullable: false),
-                    Email = table.Column<string>(type: "TEXT", nullable: false),
-                    Telefone = table.Column<string>(type: "TEXT", nullable: false),
-                    DataNascimento = table.Column<DateOnly>(type: "TEXT", nullable: false),
-                    CriadoEm = table.Column<DateTime>(type: "TEXT", nullable: false)
+                    Nome = table.Column<string>(type: tipoTexto, nullable: false),
+                    Cpf = table.Column<string>(type: tipoTexto, nullable: false),
+                    Email = table.Column<string>(type: tipoTexto, nullable: false),
+                    Telefone = table.Column<string>(type: tipoTexto, nullable: false),
+                    DataNascimento = table.Column<DateOnly>(type: tipoData, nullable: false),
+                    CriadoEm = table.Column<DateTime>(type: tipoDataHora, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -33,12 +51,13 @@ namespace GestaoTeologia.Api.Migrations
                 name: "Cursos",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                    Id = table.Column<int>(type: tipoInteiro, nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
                         .Annotation("Sqlite:Autoincrement", true),
-                    Nome = table.Column<string>(type: "TEXT", nullable: false),
-                    Descricao = table.Column<string>(type: "TEXT", nullable: false),
-                    CargaHoraria = table.Column<int>(type: "INTEGER", nullable: false),
-                    ValorMensalidade = table.Column<decimal>(type: "TEXT", precision: 10, scale: 2, nullable: false)
+                    Nome = table.Column<string>(type: tipoTexto, nullable: false),
+                    Descricao = table.Column<string>(type: tipoTexto, nullable: false),
+                    CargaHoraria = table.Column<int>(type: tipoInteiro, nullable: false),
+                    ValorMensalidade = table.Column<decimal>(type: tipoDecimal102, precision: 10, scale: 2, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -49,10 +68,11 @@ namespace GestaoTeologia.Api.Migrations
                 name: "Professores",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                    Id = table.Column<int>(type: tipoInteiro, nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
                         .Annotation("Sqlite:Autoincrement", true),
-                    Nome = table.Column<string>(type: "TEXT", nullable: false),
-                    Email = table.Column<string>(type: "TEXT", nullable: false)
+                    Nome = table.Column<string>(type: tipoTexto, nullable: false),
+                    Email = table.Column<string>(type: tipoTexto, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -63,12 +83,13 @@ namespace GestaoTeologia.Api.Migrations
                 name: "Turmas",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                    Id = table.Column<int>(type: tipoInteiro, nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
                         .Annotation("Sqlite:Autoincrement", true),
-                    Nome = table.Column<string>(type: "TEXT", nullable: false),
-                    Periodo = table.Column<string>(type: "TEXT", nullable: false),
-                    CursoId = table.Column<int>(type: "INTEGER", nullable: false),
-                    ProfessorId = table.Column<int>(type: "INTEGER", nullable: false)
+                    Nome = table.Column<string>(type: tipoTexto, nullable: false),
+                    Periodo = table.Column<string>(type: tipoTexto, nullable: false),
+                    CursoId = table.Column<int>(type: tipoInteiro, nullable: false),
+                    ProfessorId = table.Column<int>(type: tipoInteiro, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -91,17 +112,18 @@ namespace GestaoTeologia.Api.Migrations
                 name: "Usuarios",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                    Id = table.Column<int>(type: tipoInteiro, nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
                         .Annotation("Sqlite:Autoincrement", true),
-                    Nome = table.Column<string>(type: "TEXT", nullable: false),
-                    Email = table.Column<string>(type: "TEXT", nullable: false),
-                    SenhaHash = table.Column<string>(type: "TEXT", nullable: false),
-                    Papel = table.Column<int>(type: "INTEGER", nullable: false),
-                    AlunoId = table.Column<int>(type: "INTEGER", nullable: true),
-                    ProfessorId = table.Column<int>(type: "INTEGER", nullable: true),
-                    TotpSecretCriptografado = table.Column<string>(type: "TEXT", nullable: true),
-                    TotpAtivado = table.Column<bool>(type: "INTEGER", nullable: false),
-                    CriadoEm = table.Column<DateTime>(type: "TEXT", nullable: false)
+                    Nome = table.Column<string>(type: tipoTexto, nullable: false),
+                    Email = table.Column<string>(type: tipoTexto, nullable: false),
+                    SenhaHash = table.Column<string>(type: tipoTexto, nullable: false),
+                    Papel = table.Column<int>(type: tipoInteiro, nullable: false),
+                    AlunoId = table.Column<int>(type: tipoInteiro, nullable: true),
+                    ProfessorId = table.Column<int>(type: tipoInteiro, nullable: true),
+                    TotpSecretCriptografado = table.Column<string>(type: tipoTexto, nullable: true),
+                    TotpAtivado = table.Column<bool>(type: tipoBool, nullable: false),
+                    CriadoEm = table.Column<DateTime>(type: tipoDataHora, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -124,10 +146,11 @@ namespace GestaoTeologia.Api.Migrations
                 name: "Disciplinas",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                    Id = table.Column<int>(type: tipoInteiro, nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
                         .Annotation("Sqlite:Autoincrement", true),
-                    Nome = table.Column<string>(type: "TEXT", nullable: false),
-                    TurmaId = table.Column<int>(type: "INTEGER", nullable: false)
+                    Nome = table.Column<string>(type: tipoTexto, nullable: false),
+                    TurmaId = table.Column<int>(type: tipoInteiro, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -144,13 +167,14 @@ namespace GestaoTeologia.Api.Migrations
                 name: "Matriculas",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                    Id = table.Column<int>(type: tipoInteiro, nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
                         .Annotation("Sqlite:Autoincrement", true),
-                    AlunoId = table.Column<int>(type: "INTEGER", nullable: false),
-                    TurmaId = table.Column<int>(type: "INTEGER", nullable: false),
-                    Status = table.Column<int>(type: "INTEGER", nullable: false),
-                    DataMatricula = table.Column<DateOnly>(type: "TEXT", nullable: false),
-                    DiaVencimento = table.Column<int>(type: "INTEGER", nullable: false)
+                    AlunoId = table.Column<int>(type: tipoInteiro, nullable: false),
+                    TurmaId = table.Column<int>(type: tipoInteiro, nullable: false),
+                    Status = table.Column<int>(type: tipoInteiro, nullable: false),
+                    DataMatricula = table.Column<DateOnly>(type: tipoData, nullable: false),
+                    DiaVencimento = table.Column<int>(type: tipoInteiro, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -173,12 +197,13 @@ namespace GestaoTeologia.Api.Migrations
                 name: "Frequencias",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                    Id = table.Column<int>(type: tipoInteiro, nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
                         .Annotation("Sqlite:Autoincrement", true),
-                    DisciplinaId = table.Column<int>(type: "INTEGER", nullable: false),
-                    AlunoId = table.Column<int>(type: "INTEGER", nullable: false),
-                    Data = table.Column<DateOnly>(type: "TEXT", nullable: false),
-                    Presente = table.Column<bool>(type: "INTEGER", nullable: false)
+                    DisciplinaId = table.Column<int>(type: tipoInteiro, nullable: false),
+                    AlunoId = table.Column<int>(type: tipoInteiro, nullable: false),
+                    Data = table.Column<DateOnly>(type: tipoData, nullable: false),
+                    Presente = table.Column<bool>(type: tipoBool, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -201,13 +226,14 @@ namespace GestaoTeologia.Api.Migrations
                 name: "Notas",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                    Id = table.Column<int>(type: tipoInteiro, nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
                         .Annotation("Sqlite:Autoincrement", true),
-                    DisciplinaId = table.Column<int>(type: "INTEGER", nullable: false),
-                    AlunoId = table.Column<int>(type: "INTEGER", nullable: false),
-                    Tipo = table.Column<int>(type: "INTEGER", nullable: false),
-                    Valor = table.Column<decimal>(type: "TEXT", precision: 4, scale: 2, nullable: false),
-                    Data = table.Column<DateOnly>(type: "TEXT", nullable: false)
+                    DisciplinaId = table.Column<int>(type: tipoInteiro, nullable: false),
+                    AlunoId = table.Column<int>(type: tipoInteiro, nullable: false),
+                    Tipo = table.Column<int>(type: tipoInteiro, nullable: false),
+                    Valor = table.Column<decimal>(type: tipoDecimal42, precision: 4, scale: 2, nullable: false),
+                    Data = table.Column<DateOnly>(type: tipoData, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -230,17 +256,18 @@ namespace GestaoTeologia.Api.Migrations
                 name: "Mensalidades",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
+                    Id = table.Column<int>(type: tipoInteiro, nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn)
                         .Annotation("Sqlite:Autoincrement", true),
-                    MatriculaId = table.Column<int>(type: "INTEGER", nullable: false),
-                    CompetenciaAno = table.Column<int>(type: "INTEGER", nullable: false),
-                    CompetenciaMes = table.Column<int>(type: "INTEGER", nullable: false),
-                    Valor = table.Column<decimal>(type: "TEXT", precision: 10, scale: 2, nullable: false),
-                    Vencimento = table.Column<DateOnly>(type: "TEXT", nullable: false),
-                    Status = table.Column<int>(type: "INTEGER", nullable: false),
-                    FormaPagamento = table.Column<int>(type: "INTEGER", nullable: true),
-                    DataPagamento = table.Column<DateOnly>(type: "TEXT", nullable: true),
-                    Observacao = table.Column<string>(type: "TEXT", nullable: true)
+                    MatriculaId = table.Column<int>(type: tipoInteiro, nullable: false),
+                    CompetenciaAno = table.Column<int>(type: tipoInteiro, nullable: false),
+                    CompetenciaMes = table.Column<int>(type: tipoInteiro, nullable: false),
+                    Valor = table.Column<decimal>(type: tipoDecimal102, precision: 10, scale: 2, nullable: false),
+                    Vencimento = table.Column<DateOnly>(type: tipoData, nullable: false),
+                    Status = table.Column<int>(type: tipoInteiro, nullable: false),
+                    FormaPagamento = table.Column<int>(type: tipoInteiro, nullable: true),
+                    DataPagamento = table.Column<DateOnly>(type: tipoData, nullable: true),
+                    Observacao = table.Column<string>(type: tipoTexto, nullable: true)
                 },
                 constraints: table =>
                 {

@@ -37,5 +37,6 @@ public class AppDbContext : DbContext
         b.Entity<Aviso>().HasOne(a => a.Turma).WithMany().HasForeignKey(a => a.TurmaId).OnDelete(DeleteBehavior.SetNull);
         b.Entity<Evento>().HasOne(e => e.Turma).WithMany().HasForeignKey(e => e.TurmaId).OnDelete(DeleteBehavior.SetNull);
         b.Entity<Material>().HasOne(m => m.Turma).WithMany().HasForeignKey(m => m.TurmaId).OnDelete(DeleteBehavior.SetNull);
+
     }
 }

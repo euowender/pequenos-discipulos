@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, baixarCsv, del, post, patch, put } from '../api.js';
-import { escalaBarras, formatarMoeda, formatarData, mascaraCpf, cpfValido, rotuloMes, rotuloTipoEvento, rotuloTipoMaterial } from '../util.js';
+import { dataLocalIso, escalaBarras, formatarMoeda, formatarData, mascaraCpf, cpfValido, rotuloMes, rotuloTipoEvento, rotuloTipoMaterial } from '../util.js';
 import { CartaoAviso } from './compartilhados.jsx';
 
 const TIPOS_EVENTO = ['AulaEspecial', 'Apresentacao', 'Cultinho', 'ReuniaoPais', 'Outro'];
@@ -272,7 +272,7 @@ export function FinanceiroAdmin() {
     } catch (err) { setMsg(err.message); }
   }
   async function baixar(id) {
-    try { await post(`/api/mensalidades/${id}/registrar-pagamento`, { forma: 'Pix', dataPagamento: new Date().toISOString().slice(0, 10), observacao: 'Baixa manual pela secretaria' }); carregar(); }
+    try { await post(`/api/mensalidades/${id}/registrar-pagamento`, { forma: 'Pix', dataPagamento: dataLocalIso(), observacao: 'Baixa manual pela secretaria' }); carregar(); }
     catch (err) { setMsg(err.message); }
   }
   return (
@@ -301,7 +301,7 @@ function intervaloAmploEventos() {
   const hoje = new Date();
   const de = new Date(hoje); de.setFullYear(de.getFullYear() - 1);
   const ate = new Date(hoje); ate.setFullYear(ate.getFullYear() + 2);
-  return { de: de.toISOString().slice(0, 10), ate: ate.toISOString().slice(0, 10) };
+  return { de: dataLocalIso(de), ate: dataLocalIso(ate) };
 }
 
 export function EventosAdmin() {

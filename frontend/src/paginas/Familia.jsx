@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
-import { gradeCalendario, intervaloDoMes, nomeDoMes, rotuloTipoEvento } from '../util.js';
+import { dataLocalIso, gradeCalendario, intervaloDoMes, nomeDoMes, rotuloTipoEvento } from '../util.js';
 import { CartaoAviso, CartaoEvento, CartaoMaterial } from './compartilhados.jsx';
 import criancasLendo from '../assets/criancas-lendo.webp';
 
@@ -22,7 +22,7 @@ export function MuralAluno() {
 
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
-function hojeIso() { return new Date().toISOString().slice(0, 10); }
+function hojeIso() { return dataLocalIso(); }
 
 export function CalendarioAluno() {
   const hoje = new Date();
@@ -42,7 +42,7 @@ export function CalendarioAluno() {
     const de = hojeIso();
     const ateData = new Date();
     ateData.setDate(ateData.getDate() + 90);
-    api(`/api/eventos?de=${de}&ate=${ateData.toISOString().slice(0, 10)}`)
+    api(`/api/eventos?de=${de}&ate=${dataLocalIso(ateData)}`)
       .then((lista) => setProximos([...lista].sort((a, b) => String(a.data).localeCompare(String(b.data)))))
       .catch(() => {});
   }, []);
