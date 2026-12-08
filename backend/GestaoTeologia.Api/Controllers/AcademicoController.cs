@@ -1,0 +1,142 @@
+using GestaoTeologia.Api.Dominio;
+using GestaoTeologia.Api.Dtos;
+using GestaoTeologia.Api.Infra;
+using GestaoTeologia.Api.Servicos;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace GestaoTeologia.Api.Controllers;
+
+[ApiController]
+[Route("api/notas")]
+[Authorize(Roles = "Admin,Professor")]
+public class NotasController : BaseController
+{
+    private readonly AppDbContext _db;
+    public NotasController(AppDbContext db) => _db = db;
+
+    private async Task<bool> PodeAcessarDisciplina(int disciplinaId)
+    {
+        if (PapelAtual == "Admin") return true;
+        return await _db.Disciplinas.AnyAsync(d => d.Id == disciplinaId && d.Turma!.ProfessorId == ProfessorIdAtual);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Lancar(NotaRequest req)
+    {
+        if (!Enum.TryParse<TipoNota>(req.Tipo, true, out var tipo)) return BadRequest(new { erro = "Tipo de nota inválido (Prova ou Trabalho)." });
+        if (!await PodeAcessarDisciplina(req.DisciplinaId)) return Forbid();
+        var matriculado = await _db.Matriculas.AnyAsync(m => m.AlunoId == req.AlunoId && m.Status == StatusMatricula.Ativa &&
+            _db.Disciplinas.Any(d => d.Id == req.DisciplinaId && d.TurmaId == m.TurmaId));
+        if (!matriculado) return BadRequest(new { erro = "O aluno não está matriculado na turma desta disciplina." });
+        var nota = new Nota { DisciplinaId = req.DisciplinaId, AlunoId = req.AlunoId, Tipo = tipo, Valor = req.Valor, Data = req.Data };
+        _db.Notas.Add(nota);
+        await _db.SaveChangesAsync();
+        return StatusCode(201, nota);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Listar([FromQuery] int disciplinaId)
+    {
+        if (!await PodeAcessarDisciplina(disciplinaId)) return Forbid();
+        var notas = await _db.Notas.Include(n => n.Aluno).Where(n => n.DisciplinaId == disciplinaId)
+            .OrderBy(n => n.Aluno!.Nome).ThenBy(n => n.Data)
+            .Select(n => new { n.Id, n.AlunoId, AlunoNome = n.Aluno!.Nome, Tipo = n.Tipo.ToString(), n.Valor, n.Data }).ToListAsync();
+        return Ok(notas);
+    }
+}
+
+[ApiController]
+[Route("api/frequencias")]
+[Authorize(Roles = "Admin,Professor")]
+public class FrequenciasController : BaseController
+{
+    private readonly AppDbContext _db;
+    public FrequenciasController(AppDbContext db) => _db = db;
+
+    [HttpPost]
+    public async Task<IActionResult> Chamada(FrequenciaRequest req)
+    {
+        var disciplina = await _db.Disciplinas.Include(d => d.Turma).FirstOrDefaultAsync(d => d.Id == req.DisciplinaId);
+        if (disciplina is null) return BadRequest(new { erro = "Disciplina não encontrada." });
+        if (PapelAtual == "Professor" && disciplina.Turma!.ProfessorId != ProfessorIdAtual) return Forbid();
+        foreach (var item in req.Itens)
+        {
+            var existente = await _db.Frequencias.FirstOrDefaultAsync(f => f.DisciplinaId == req.DisciplinaId && f.AlunoId == item.AlunoId && f.Data == req.Data);
+            if (existente is null)
+                _db.Frequencias.Add(new Frequencia { DisciplinaId = req.DisciplinaId, AlunoId = item.AlunoId, Data = req.Data, Presente = item.Presente });
+            else
+                existente.Presente = item.Presente;
+        }
+        await _db.SaveChangesAsync();
+        return Ok(new { registradas = req.Itens.Count });
+    }
+}
+
+[ApiController]
+[Route("api/aluno")]
+[Authorize(Roles = "Aluno")]
+public class AlunoAreaController : BaseController
+{
+    private readonly AppDbContext _db;
+    private readonly IPagamentoService _pagamento;
+    public AlunoAreaController(AppDbContext db, IPagamentoService pagamento) { _db = db; _pagamento = pagamento; }
+
+    [HttpGet("boletim")]
+    public async Task<IActionResult> Boletim()
+    {
+        var alunoId = AlunoIdAtual!.Value;
+        var disciplinas = await _db.Matriculas.Where(m => m.AlunoId == alunoId && m.Status == StatusMatricula.Ativa)
+            .SelectMany(m => _db.Disciplinas.Where(d => d.TurmaId == m.TurmaId)).Distinct().ToListAsync();
+        var resultado = new List<object>();
+        foreach (var d in disciplinas)
+        {
+            var notas = await _db.Notas.Where(n => n.DisciplinaId == d.Id && n.AlunoId == alunoId).OrderBy(n => n.Data).ToListAsync();
+            var freq = await _db.Frequencias.Where(f => f.DisciplinaId == d.Id && f.AlunoId == alunoId).ToListAsync();
+            resultado.Add(new
+            {
+                disciplinaId = d.Id,
+                disciplina = d.Nome,
+                notas = notas.Select(n => new { tipo = n.Tipo.ToString(), valor = n.Valor, data = n.Data }),
+                media = MediaService.Calcular(notas.Select(n => (n.Tipo, n.Valor))),
+                presencas = freq.Count(f => f.Presente),
+                faltas = freq.Count(f => !f.Presente),
+            });
+        }
+        return Ok(resultado);
+    }
+
+    [HttpGet("mensalidades")]
+    public async Task<IActionResult> Mensalidades()
+    {
+        var alunoId = AlunoIdAtual!.Value;
+        var hoje = DateOnly.FromDateTime(DateTime.UtcNow);
+        var lista = await _db.Mensalidades.Include(m => m.Matricula)
+            .Where(m => m.Matricula!.AlunoId == alunoId)
+            .OrderByDescending(m => m.CompetenciaAno).ThenByDescending(m => m.CompetenciaMes).ToListAsync();
+        return Ok(lista.Select(m => new
+        {
+            m.Id, m.CompetenciaAno, m.CompetenciaMes, m.Valor, m.Vencimento,
+            Status = MensalidadeService.StatusEfetivo(m, hoje).ToString(),
+            m.DataPagamento,
+        }));
+    }
+
+    [HttpGet("mensalidades/{id}/boleto")]
+    public async Task<IActionResult> Boleto(int id)
+    {
+        var alunoId = AlunoIdAtual!.Value;
+        var m = await _db.Mensalidades.Include(x => x.Matricula).FirstOrDefaultAsync(x => x.Id == id && x.Matricula!.AlunoId == alunoId);
+        if (m is null) return NotFound(new { erro = "Mensalidade não encontrada." });
+        var html = await _pagamento.GerarDocumentoCobrancaAsync(m);
+        return Content(html, "text/html");
+    }
+
+    [HttpGet("perfil")]
+    public async Task<IActionResult> Perfil()
+    {
+        var aluno = await _db.Alunos.FindAsync(AlunoIdAtual!.Value);
+        return aluno is null ? NotFound() : Ok(aluno);
+    }
+}

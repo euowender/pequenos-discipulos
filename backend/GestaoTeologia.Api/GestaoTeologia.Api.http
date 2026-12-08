@@ -1,0 +1,6 @@
+@GestaoTeologia.Api_HostAddress = http://localhost:5123
+
+GET {{GestaoTeologia.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

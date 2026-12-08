@@ -1,0 +1,64 @@
+:root {
+  --fundo: #fdf8ef;
+  --texto: #2e2a3a;
+  --primaria: #7a5ea8;
+  --primaria-suave: #efe8fa;
+  --ceu: #a8d8f0;
+  --sol: #ffd98a;
+  --borda: #e4d9f2;
+  --erro: #b3261e;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--fundo); color: var(--texto); font-size: 17px; }
+
+/* Transições suaves de entrada */
+@keyframes surgir {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pagina-suave { animation: surgir 0.35s ease-out; }
+.cartao { animation: surgir 0.35s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .pagina-suave, .cartao { animation: none; }
+  * { transition: none !important; }
+}
+
+.centro { min-height: 100vh; display: grid; place-items: center; padding: 16px; background: linear-gradient(180deg, #eaf5fd 0%, var(--fundo) 55%); }
+.cartao { background: #fff; border: 1px solid var(--borda); border-radius: 20px; padding: 22px; width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 8px 24px rgba(122, 94, 168, 0.10); }
+.cartao-login { max-width: 480px; text-align: left; }
+.cartao form { display: flex; flex-direction: column; gap: 10px; }
+.ilustracao { width: 100%; border-radius: 16px; display: block; }
+.subtitulo { color: var(--primaria); font-weight: 600; margin-top: -6px; }
+.grade .cartao { max-width: none; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+label.check { flex-direction: row; align-items: center; gap: 8px; }
+input, select { padding: 12px; border: 1px solid var(--borda); border-radius: 12px; font-size: 17px; background: #fff; }
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--primaria); outline-offset: 2px; }
+button { padding: 12px 16px; border: 1px solid var(--borda); border-radius: 12px; background: #fff; cursor: pointer; min-height: 48px; font-size: 16px; transition: transform 0.15s ease, background 0.15s ease; }
+button:hover { background: var(--primaria-suave); }
+button:active { transform: scale(0.98); }
+button.primario { background: var(--primaria); color: #fff; border-color: var(--primaria); }
+button.primario:hover { background: #68499b; }
+button.grande { min-height: 56px; font-size: 18px; border-radius: 14px; }
+.erro { color: var(--erro); }
+.aviso { background: #fff8e1; border: 1px solid #e6c200; padding: 12px; border-radius: 12px; font-size: 15px; }
+.layout header { display: flex; gap: 16px; align-items: center; padding: 12px 16px; background: #fff; border-bottom: 1px solid var(--borda); }
+.layout header strong { color: var(--primaria); font-size: 20px; }
+.layout nav { display: flex; gap: 10px; padding: 12px 16px; flex-wrap: wrap; }
+.layout nav a { color: var(--primaria); text-decoration: none; padding: 10px 14px; border-radius: 999px; background: #fff; border: 1px solid var(--borda); transition: background 0.15s ease; }
+.layout nav a.active { background: var(--primaria); color: #fff; }
+.layout main { padding: 16px; max-width: 1100px; margin: auto; }
+.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.grade .cartao strong { font-size: 26px; color: var(--primaria); }
+.linha-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin: 12px 0; }
+table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; }
+th, td { border-bottom: 1px solid var(--borda); padding: 10px; text-align: left; }
+.boas-vindas { display: grid; grid-template-columns: 240px 1fr; gap: 20px; align-items: center; background: #fff; border: 1px solid var(--borda); border-radius: 20px; padding: 20px; margin-bottom: 16px; }
+.boas-vindas blockquote { margin: 12px 0 0; padding: 12px 16px; background: var(--primaria-suave); border-radius: 12px; font-style: italic; }
+.boas-vindas blockquote footer { font-style: normal; font-weight: 600; color: var(--primaria); margin-top: 6px; }
+.estado-vazio { text-align: center; background: #fff; border: 1px solid var(--borda); border-radius: 20px; padding: 20px; }
+.estado-vazio .ilustracao { max-width: 320px; margin: 0 auto 12px; }
+@media (max-width: 640px) {
+  .linha-form { flex-direction: column; align-items: stretch; }
+  .boas-vindas { grid-template-columns: 1fr; }
+}

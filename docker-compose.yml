@@ -1,0 +1,29 @@
+services:
+  banco:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gestao_teologia
+      POSTGRES_USER: gestao
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-troque-esta-senha}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gestao"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend/GestaoTeologia.Api
+    environment:
+      DATABASE_URL: Host=banco;Port=5432;Database=gestao_teologia;Username=gestao;Password=${POSTGRES_PASSWORD:-troque-esta-senha}
+      Jwt__Secret: ${JWT_SECRET:-troque-este-segredo-com-mais-de-32-caracteres}
+      Seed__Enabled: "true"
+    ports:
+      - "5080:8080"
+    depends_on:
+      banco:
+        condition: service_healthy
+
+volumes:
+  pgdata:
