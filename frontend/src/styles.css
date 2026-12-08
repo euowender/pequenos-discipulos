@@ -135,3 +135,13 @@ textarea:focus-visible { outline: 3px solid var(--primaria); outline-offset: 2px
   .toggle-presenca { width: 100%; }
   .botao-presenca { flex: 1; }
 }
+
+/* Modo demo (GitHub Pages) */
+.banner-demo { background: #eef6fd; border: 1px dashed var(--primaria); color: #4a3d6b; padding: 10px 14px; border-radius: 12px; font-size: 14px; margin: 0 0 14px; }
+.cartao .banner-demo { margin: 0; }
+.contas-demo { background: var(--primaria-suave); border: 1px solid var(--borda); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.contas-demo h2 { margin: 0; font-size: 18px; color: var(--primaria); }
+.contas-demo p { margin: 0; font-size: 15px; }
+.contas-demo-botoes { display: flex; flex-direction: column; gap: 8px; }
+.contas-demo-lista { margin: 0; padding-left: 18px; font-size: 14px; color: #6b6285; }
+.aviso-demo { text-align: left; }

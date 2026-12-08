@@ -4,6 +4,8 @@ import { api, post, salvarToken } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
 import { destinoPorPapel } from '../util.js';
 import { MARCA, SUBTITULO } from '../marca.js';
+import { CONTAS_DEMO, modoDemoAtivo } from '../demo/modoDemo.js';
+import { BannerDemo } from './compartilhados.jsx';
 import arcaNoe from '../assets/arca-noe.webp';
 
 // O token de desafio 2FA fica só em memória (nunca em localStorage).
@@ -35,13 +37,38 @@ export default function Login() {
     } catch (err) { setErro(err.message); }
   }
 
+  const demo = modoDemoAtivo();
+
   return (
     <main className="centro pagina-suave">
       <div className="cartao cartao-login">
         <img className="ilustracao" src={arcaNoe} alt="Arca de Noé com animaizinhos sorridentes sob um arco-íris" />
         <h1>{MARCA}</h1>
         <p className="subtitulo">{SUBTITULO}</p>
+        <BannerDemo />
         <p>Que bom ter você aqui! Entre com o e-mail e a senha da família para acompanhar as notas e as mensalidades da criança.</p>
+        {demo && (
+          <section className="contas-demo" aria-label="Contas de demonstração">
+            <h2>Explore a demonstração</h2>
+            <p>Toque em um perfil para preencher o acesso de exemplo e depois em Entrar:</p>
+            <div className="contas-demo-botoes">
+              {CONTAS_DEMO.map((conta) => (
+                <button
+                  key={conta.email}
+                  type="button"
+                  onClick={() => { setEmail(conta.email); setSenha(conta.senha); setErro(''); }}
+                >
+                  {conta.rotulo}
+                </button>
+              ))}
+            </div>
+            <ul className="contas-demo-lista">
+              {CONTAS_DEMO.map((conta) => (
+                <li key={conta.email}>{conta.email} · senha {conta.senha}</li>
+              ))}
+            </ul>
+          </section>
+        )}
         <form onSubmit={entrar}>
           {erro && <p role="alert" className="erro">{erro}</p>}
           <label htmlFor="email">E-mail</label>

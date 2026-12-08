@@ -2,6 +2,22 @@
 
 Sistema de gestão para um curso de teologia infantil/juvenil: cadastro das crianças, cursos e turmas, lançamento de notas e frequência, boletim para as famílias e controle de mensalidades com baixa manual. Construído em C# (ASP.NET Core) e React, a pedido de um curso real conduzido por um pastor de jovens. O nome fica centralizado em um único ponto de configuração no frontend (`frontend/src/marca.js`) e no título da API.
 
+## Demonstração interativa (GitHub Pages)
+
+**[https://euowender.github.io/pequenos-discipulos/](https://euowender.github.io/pequenos-discipulos/)**
+
+É uma **demonstração interativa com dados fictícios**: o frontend roda 100% no navegador, sem backend no ar. Uma camada de dados mock em JavaScript (`frontend/src/demo/demoApi.js`) reproduz as regras da API real (média ponderada, visibilidade por turma, conquistas, evolução, mensalidades vencidas, exportações CSV geradas no navegador) com um conjunto de dados de exemplo — 9 crianças, 3 turmas, notas, frequências, avisos, eventos e os PDFs de materiais. Criar, editar e excluir funciona durante a visita; ao recarregar a página, os dados voltam ao estado inicial. Todas as telas exibem o banner "Versão de demonstração — dados fictícios".
+
+Contas de demonstração (também disponíveis como botões na tela de entrada):
+
+| Perfil | E-mail | Senha |
+|---|---|---|
+| Família (Maria Clara) | maria@teologia.local | aluno123 |
+| Professor (Pr. Daniel) | professor@teologia.local | prof123 |
+| Secretaria (Admin) | admin@teologia.local | admin123 |
+
+A regra do produto é mantida: **2FA apenas para a secretaria**. Na demonstração, o 2FA é simulado de forma honesta — a tela mostra um QR code e uma chave de demonstração e aceita qualquer código de 6 dígitos (por exemplo, `123456`), com o aviso "Demonstração — código aceito para fins de teste". Nenhuma segurança real está ativa na versão do Pages; a autenticação de verdade (JWT + TOTP com segredo criptografado) é a do backend C# neste repositório, descrita em [Autenticação e segurança](#autenticação-e-segurança).
+
 ## Visão geral
 
 O sistema atende três perfis:
@@ -95,6 +111,15 @@ cd backend && dotnet test
 cd frontend && npm test && npm run build
 ```
 
+Build da demonstração estática (a mesma publicada no GitHub Pages):
+
+```bash
+cd frontend
+VITE_DEMO_MODE=1 VITE_BASE=/pequenos-discipulos/ npm run build
+```
+
+Com `VITE_DEMO_MODE=1`, o frontend usa a camada mock em memória em vez da API e navega com `HashRouter` (o GitHub Pages não tem fallback de SPA; o build também copia `index.html` para `404.html`). `VITE_BASE` define a subpasta dos assets. Sem essas variáveis, o build é o normal, ligado à API real. Para testar a demonstração localmente com o mesmo comportamento do Pages, sirva a pasta `dist/` em qualquer servidor estático respeitando a subpasta `/pequenos-discipulos/`.
+
 Docker (backend + PostgreSQL):
 
 ```bash
@@ -103,8 +128,8 @@ docker compose up --build
 
 ## Hospedagem
 
-- **Frontend:** Vercel (pasta `frontend/`). O arquivo `frontend/api/proxy.js` encaminha `/api/*` para o backend; defina `BACKEND_URL` nas variáveis da Vercel com a URL pública do backend.
-- **Backend:** qualquer hospedagem que rode .NET 8 ou Docker (Render, Azure App Service, Fly.io, VPS). A Vercel não executa o backend C# nem hospeda o banco.
+- **Demonstração (vitrine):** GitHub Pages, em [https://euowender.github.io/pequenos-discipulos/](https://euowender.github.io/pequenos-discipulos/). O workflow `.github/workflows/pages.yml` roda os testes do frontend, gera o build com `VITE_DEMO_MODE=1` e `VITE_BASE=/pequenos-discipulos/` e publica a pasta `frontend/dist`. É só a demonstração estática com dados fictícios — **não há backend no ar**.
+- **Sistema completo:** o backend C# e o banco não estão hospedados no momento. Para rodar o sistema de verdade, use as instruções de [Como rodar](#como-rodar) (local ou Docker) ou hospede o backend em qualquer serviço que rode .NET 8 ou Docker (Render, Azure App Service, Fly.io, VPS) e o frontend como site estático apontando `/api` para ele.
 - **Banco:** PostgreSQL gerenciado (Neon, Supabase, Render Postgres) via `DATABASE_URL`.
 - Variáveis do backend: `JWT_SECRET` (obrigatória em produção), `APP_ENCRYPTION_KEY` (recomendada), `DATABASE_URL`, `Seed__Enabled` (somente para demonstração).
 
@@ -115,9 +140,11 @@ docker compose up --build
 - Listagens com paginação (`pagina`, `tamanho`) e mensagens de erro em pt-BR.
 - Seed apenas em desenvolvimento ou com `Seed__Enabled=true`; em produção o banco nasce vazio e a primeira conta administrativa deve ser criada por script/seed controlado. O seed de demonstração inclui avisos, eventos futuros, materiais em PDF e notas/frequências em dois meses para uma aluna, para as conquistas e a evolução aparecerem de imediato.
 - **Migrations do EF Core** (`Inicial` e `AvisosEventosMateriais`) são aplicadas na inicialização em bancos relacionais. Bancos antigos criados sem histórico de migrations (via `EnsureCreated`) recebem um baseline seguro: a migration `Inicial` é registrada como aplicada e as seguintes rodam normalmente, sem perda de dados. Em testes (provedor InMemory), o schema é criado com `EnsureCreated`.
+- **Modo demo do frontend:** a interceptação acontece em um único ponto (`frontend/src/api.js`): com `VITE_DEMO_MODE=1`, as chamadas `/api/*` são respondidas por `frontend/src/demo/demoApi.js`, que espelha os formatos e regras do backend (inclusive CSV pt-BR e o documento de cobrança) sobre dados em memória com datas relativas a hoje, como o `Seed.cs`. As telas React são exatamente as mesmas do modo real — nenhuma página conhece o modo demo, exceto o banner e os avisos honestos do 2FA simulado. Sem a variável, o comportamento com a API real permanece intacto.
 
 ## Limitações
 
+- **Demonstração do GitHub Pages:** dados fictícios em memória (recarregar restaura o estado inicial), senhas públicas, 2FA simulado (aceita qualquer código de 6 dígitos) e nenhum dado sai do navegador. Ela serve para navegar pelas telas e regras do sistema, não para uso real.
 - Sem gateway de pagamento: o documento gerado pelo aluno não é boleto bancário e não pode ser pago em banco; o pagamento é combinado com a secretaria e baixado manualmente.
 - Sem códigos de recuperação de 2FA (reset assistido).
 - Sem envio de e-mails ou mensagens automáticas (lembretes de vencimento ficam para uma etapa futura).

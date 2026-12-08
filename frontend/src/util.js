@@ -200,5 +200,16 @@ export const ROTULOS_TIPO_MATERIAL = {
   Outro: 'Material',
 };
 
+// Resolve um caminho público local (ex.: /materiais/arquivo.pdf) em relação
+// à base da build (VITE_BASE), para funcionar em subpastas como o GitHub
+// Pages (/pequenos-discipulos/). URLs externas passam intactas.
+export function urlPublica(caminho) {
+  const c = String(caminho || '');
+  if (!c.startsWith('/')) return c;
+  const base = import.meta.env?.BASE_URL || '/';
+  if (base === '/') return c;
+  return `${base.replace(/\/$/, '')}${c}`;
+}
+
 export function rotuloTipoEvento(tipo) { return ROTULOS_TIPO_EVENTO[tipo] || tipo || 'Evento'; }
 export function rotuloTipoMaterial(tipo) { return ROTULOS_TIPO_MATERIAL[tipo] || tipo || 'Material'; }

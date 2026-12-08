@@ -1,7 +1,18 @@
 import React from 'react';
-import { formatarData, formatarDataHora, percentualProgresso, rotuloTipoEvento, rotuloTipoMaterial } from '../util.js';
+import { formatarData, formatarDataHora, percentualProgresso, rotuloTipoEvento, rotuloTipoMaterial, urlPublica } from '../util.js';
+import { modoDemoAtivo, TEXTO_BANNER_DEMO } from '../demo/modoDemo.js';
 
 const ROTULOS_PAPEL = { Admin: 'Secretaria', Professor: 'Professor(a)', Aluno: 'Família' };
+
+// Banner discreto exibido em todas as telas do modo demo (GitHub Pages).
+export function BannerDemo() {
+  if (!modoDemoAtivo()) return null;
+  return (
+    <p className="banner-demo" role="note">
+      <strong>{TEXTO_BANNER_DEMO}.</strong> Nada é enviado para um servidor: as alterações valem só nesta visita.
+    </p>
+  );
+}
 
 export function CartaoAviso({ aviso, aoExcluir }) {
   return (
@@ -47,7 +58,7 @@ export function CartaoMaterial({ material }) {
       {material.descricao && <p>{material.descricao}</p>}
       {material.turmaNome && <p className="detalhe-evento">Turma {material.turmaNome}</p>}
       {material.url
-        ? <a className="botao-link primario" href={material.url} target="_blank" rel="noreferrer">Baixar / abrir</a>
+        ? <a className="botao-link primario" href={urlPublica(material.url)} target="_blank" rel="noreferrer">Baixar / abrir</a>
         : <p className="aviso">Link ainda não disponível. Fale com a secretaria.</p>}
     </article>
   );

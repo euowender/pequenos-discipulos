@@ -4,6 +4,7 @@ import { api, post, salvarToken } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
 import { cpfValido, destinoPorPapel, mascaraCpf, mascaraTelefone } from '../util.js';
 import { definirDesafio } from './Login.jsx';
+import { BannerDemo } from './compartilhados.jsx';
 import criancasLendo from '../assets/criancas-lendo.webp';
 
 export default function Cadastro() {
@@ -39,6 +40,7 @@ export default function Cadastro() {
       <div className="cartao cartao-login">
         <img className="ilustracao" src={criancasLendo} alt="Crianças lendo um livro grande juntas sob uma árvore" />
         <h1>Criar conta da família</h1>
+        <BannerDemo />
         <p>Cadastre os dados da criança. Depois, você acompanha as notas, a frequência e as mensalidades por aqui.</p>
         <form onSubmit={enviar}>
           {erro && <p role="alert" className="erro">{erro}</p>}

@@ -11,6 +11,7 @@ import InicioAluno from './paginas/InicioAluno.jsx';
 import { MuralAluno, CalendarioAluno, MateriaisAluno } from './paginas/Familia.jsx';
 import { TurmasProfessor as NotasProfessor } from './paginas/Professor.jsx';
 import { MARCA } from './marca.js';
+import { BannerDemo } from './paginas/compartilhados.jsx';
 
 function Layout({ children, links }) {
   const { usuario, sair } = useAuth();
@@ -24,7 +25,10 @@ function Layout({ children, links }) {
       <nav aria-label="Navegação principal">
         {links.map((l) => <NavLink key={l.to} to={l.to} end={!!l.end}>{l.rotulo}</NavLink>)}
       </nav>
-      <main>{children}</main>
+      <main>
+        <BannerDemo />
+        {children}
+      </main>
     </div>
   );
 }
