@@ -30,4 +30,20 @@ public record FrequenciaItem(int AlunoId, bool Presente);
 public record GerarMensalidadesRequest(int MatriculaId, int AnoInicio, [Range(1, 12)] int MesInicio, [Range(1, 24)] int Quantidade);
 public record RegistrarPagamentoRequest(string Forma, DateOnly DataPagamento, string? Observacao);
 
+public record AvisoRequest(
+    [Required(ErrorMessage = "Título é obrigatório.")] string Titulo,
+    [Required(ErrorMessage = "Texto é obrigatório.")] string Texto,
+    int? TurmaId);
+public record EventoRequest(
+    [Required(ErrorMessage = "Título é obrigatório.")] string Titulo,
+    string? Descricao, DateOnly Data, string? Hora, string? Local,
+    [Required(ErrorMessage = "Tipo é obrigatório.")] string Tipo, int? TurmaId);
+public record MaterialRequest(
+    [Required(ErrorMessage = "Título é obrigatório.")] string Titulo,
+    string? Descricao,
+    [Required(ErrorMessage = "Tipo é obrigatório.")] string Tipo,
+    [Required(ErrorMessage = "URL é obrigatória.")] string Url, int? TurmaId);
+public record NotasLoteRequest(int DisciplinaId, [Required] string Tipo, DateOnly Data, List<NotaLoteItem> Itens);
+public record NotaLoteItem(int AlunoId, decimal Valor);
+
 public record PaginaResponse<T>(List<T> Itens, int Total, int Pagina, int Tamanho);

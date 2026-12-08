@@ -58,7 +58,80 @@ th, td { border-bottom: 1px solid var(--borda); padding: 10px; text-align: left;
 .boas-vindas blockquote footer { font-style: normal; font-weight: 600; color: var(--primaria); margin-top: 6px; }
 .estado-vazio { text-align: center; background: #fff; border: 1px solid var(--borda); border-radius: 20px; padding: 20px; }
 .estado-vazio .ilustracao { max-width: 320px; margin: 0 auto 12px; }
+/* --- Evolução: família, professor e secretaria --- */
+textarea { padding: 12px; border: 1px solid var(--borda); border-radius: 12px; font-size: 17px; background: #fff; font-family: inherit; resize: vertical; }
+textarea:focus-visible { outline: 3px solid var(--primaria); outline-offset: 2px; }
+.titulo-secao { margin: 28px 0 12px; color: var(--primaria); }
+.lista-cartoes { display: flex; flex-direction: column; gap: 12px; }
+.lista-cartoes .cartao, .cartao-versiculo, .cartao-grafico, .exportacoes { max-width: none; }
+.cartao-aviso header, .cartao-evento header, .cartao-material header { display: flex; justify-content: space-between; align-items: start; gap: 10px; flex-wrap: wrap; }
+.cartao-aviso h3, .cartao-evento h3, .cartao-material h3 { margin: 0; }
+.cartao-aviso footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; color: #6b6285; font-size: 14px; }
+.etiqueta { background: var(--primaria-suave); color: var(--primaria); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.detalhe-evento { color: #6b6285; }
+.botao-link { display: inline-block; text-align: center; padding: 14px 20px; border-radius: 12px; text-decoration: none; font-size: 17px; min-height: 52px; }
+.botao-link.primario { background: var(--primaria); color: #fff; }
+.botao-link.primario:hover { background: #68499b; }
+.cartao-versiculo blockquote { margin: 8px 0; padding: 16px; background: var(--primaria-suave); border-radius: 12px; font-style: italic; font-size: 19px; }
+.cartao-versiculo blockquote footer { font-style: normal; font-weight: 600; color: var(--primaria); margin-top: 8px; }
+
+/* Medalhas */
+.medalhas { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.medalha { align-items: center; text-align: center; max-width: none; }
+.medalha h3 { margin: 4px 0 0; }
+.medalha-conquistada { border-color: var(--sol); background: #fffaf0; }
+.selo-medalha { width: 64px; height: 72px; }
+.barra-progresso { width: 100%; height: 16px; background: var(--primaria-suave); border-radius: 999px; overflow: hidden; }
+.barra-progresso span { display: block; height: 100%; background: var(--primaria); border-radius: 999px; transition: width 0.4s ease; }
+.medalha-status { font-weight: 600; color: var(--primaria); margin: 4px 0 0; }
+.medalha-detalhe { color: #6b6285; font-size: 15px; margin: 0; }
+
+/* Gráficos */
+.grafico { margin: 0; }
+.grafico svg { width: 100%; height: auto; display: block; }
+.legenda-grafico { display: flex; gap: 16px; flex-wrap: wrap; list-style: none; padding: 0; margin: 8px 0; }
+.legenda-grafico li { display: flex; align-items: center; gap: 6px; }
+.cor-legenda { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.tabela-grafico { margin-top: 10px; font-size: 15px; }
+.tabela-grafico caption { text-align: left; font-weight: 600; color: var(--primaria); padding: 6px 0; }
+.barras-horizontais { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-direction: column; gap: 10px; }
+.barras-horizontais li { display: grid; grid-template-columns: 140px 1fr 110px; gap: 10px; align-items: center; }
+.trilha-barra { background: var(--primaria-suave); border-radius: 999px; height: 20px; overflow: hidden; display: block; }
+.preenchimento-barra { display: block; height: 100%; background: var(--primaria); border-radius: 999px; }
+.cartao-inadimplencia { border-color: var(--sol); background: #fffaf0; }
+.exportacoes .linha-form { margin-bottom: 0; }
+
+/* Calendário */
+.calendario-cabecalho { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+.calendario-cabecalho h3 { margin: 0; color: var(--primaria); text-transform: capitalize; }
+.calendario td { padding: 4px; text-align: center; }
+.dia-calendario { width: 100%; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; font-size: 16px; }
+.dia-marcado { background: var(--primaria-suave); font-weight: 700; }
+.dia-selecionado { outline: 3px solid var(--primaria); outline-offset: -3px; }
+.dia-hoje .dia-calendario { border-color: var(--primaria); }
+.pontos-evento { display: flex; gap: 3px; }
+.pontos-evento i { width: 8px; height: 8px; border-radius: 50%; background: var(--primaria); display: block; }
+
+/* Professor: chamada e notas */
+.bloco-professor { background: #fff; border: 1px solid var(--borda); border-radius: 20px; padding: 20px; margin: 16px 0; display: flex; flex-direction: column; gap: 12px; }
+.contadores-chamada { font-weight: 700; color: var(--primaria); font-size: 18px; margin: 0; }
+.lista-chamada { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.lista-chamada li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border: 1px solid var(--borda); border-radius: 14px; padding: 10px 14px; }
+.nome-aluno { font-size: 18px; font-weight: 600; }
+.toggle-presenca { display: flex; gap: 8px; }
+.botao-presenca { min-height: 56px; min-width: 118px; font-size: 17px; border-radius: 14px; opacity: 0.55; }
+.botao-presenca[aria-pressed="true"] { opacity: 1; font-weight: 700; }
+.botao-presenca.presente[aria-pressed="true"] { background: #dff3e2; border-color: #5da85d; color: #256b2e; }
+.botao-presenca.faltou[aria-pressed="true"] { background: #fde8e8; border-color: #d98a8a; color: #8c2626; }
+.grade-notas { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.campo-nota { display: flex; flex-direction: column; gap: 4px; }
+.campo-nota input[aria-invalid="true"] { border-color: var(--erro); }
+.cartao-atencao { border-color: var(--sol); background: #fffaf0; max-width: none; }
+
 @media (max-width: 640px) {
   .linha-form { flex-direction: column; align-items: stretch; }
   .boas-vindas { grid-template-columns: 1fr; }
+  .barras-horizontais li { grid-template-columns: 1fr; }
+  .toggle-presenca { width: 100%; }
+  .botao-presenca { flex: 1; }
 }

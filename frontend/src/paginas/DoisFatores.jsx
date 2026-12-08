@@ -3,14 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { post, salvarToken } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
+import { destinoPorPapel } from '../util.js';
 import { desafioEmMemoria } from './Login.jsx';
 import pomba from '../assets/pomba-oliveira.webp';
 
-function destinoPorPapel(papel) {
-  if (papel === 'Admin') return '/admin';
-  if (papel === 'Professor') return '/professor';
-  return '/aluno';
-}
+// O 2FA protege apenas o acesso da secretaria (Admin).
+
 
 export function Configurar2fa() {
   const [segredo, setSegredo] = useState('');
@@ -46,7 +44,7 @@ export function Configurar2fa() {
       <form className="cartao" onSubmit={ativar}>
         <img className="ilustracao" src={pomba} alt="Pombinha branca com ramo de oliveira e arco-íris" />
         <h1>Um passo de segurança</h1>
-        <p>Para proteger a conta da família, escaneie o QR code com o Google Authenticator ou Authy. Se não puder escanear, digite a chave manual no aplicativo.</p>
+        <p>Para proteger o acesso da secretaria, escaneie o QR code com o Google Authenticator ou Authy. Se não puder escanear, digite a chave manual no aplicativo.</p>
         {erro && <p role="alert" className="erro">{erro}</p>}
         <canvas ref={canvasRef} aria-label="QR code para configurar o autenticador" />
         <label htmlFor="chave">Chave manual</label>

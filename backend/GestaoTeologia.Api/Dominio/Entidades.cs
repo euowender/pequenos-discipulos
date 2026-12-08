@@ -5,6 +5,8 @@ public enum StatusMatricula { Ativa, Trancada, Concluida }
 public enum TipoNota { Prova, Trabalho }
 public enum StatusMensalidade { Pendente, Paga, Vencida, Cancelada }
 public enum FormaPagamento { Pix, Dinheiro, Transferencia, Outro }
+public enum TipoEvento { AulaEspecial, Apresentacao, Cultinho, ReuniaoPais, Outro }
+public enum TipoMaterial { Pdf, Link, Video, Outro }
 
 public class Usuario
 {
@@ -116,4 +118,46 @@ public class Mensalidade
     public FormaPagamento? FormaPagamento { get; set; }
     public DateOnly? DataPagamento { get; set; }
     public string? Observacao { get; set; }
+}
+
+/// Aviso do mural. TurmaId nulo = aviso geral (todas as turmas).
+public class Aviso
+{
+    public int Id { get; set; }
+    public string Titulo { get; set; } = "";
+    public string Texto { get; set; } = "";
+    public int AutorUsuarioId { get; set; }
+    public string AutorNome { get; set; } = "";
+    public string AutorPapel { get; set; } = "";
+    public int? TurmaId { get; set; }
+    public Turma? Turma { get; set; }
+    public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
+}
+
+/// Evento do calendário. TurmaId nulo = evento geral.
+public class Evento
+{
+    public int Id { get; set; }
+    public string Titulo { get; set; } = "";
+    public string Descricao { get; set; } = "";
+    public DateOnly Data { get; set; }
+    public string Hora { get; set; } = "";
+    public string Local { get; set; } = "";
+    public TipoEvento Tipo { get; set; } = TipoEvento.Outro;
+    public int? TurmaId { get; set; }
+    public Turma? Turma { get; set; }
+    public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
+}
+
+/// Material de apoio (PDF, link, vídeo). TurmaId nulo = material geral.
+public class Material
+{
+    public int Id { get; set; }
+    public string Titulo { get; set; } = "";
+    public string Descricao { get; set; } = "";
+    public TipoMaterial Tipo { get; set; } = TipoMaterial.Outro;
+    public string Url { get; set; } = "";
+    public int? TurmaId { get; set; }
+    public Turma? Turma { get; set; }
+    public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
 }

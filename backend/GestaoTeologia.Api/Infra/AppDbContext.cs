@@ -17,6 +17,9 @@ public class AppDbContext : DbContext
     public DbSet<Nota> Notas => Set<Nota>();
     public DbSet<Frequencia> Frequencias => Set<Frequencia>();
     public DbSet<Mensalidade> Mensalidades => Set<Mensalidade>();
+    public DbSet<Aviso> Avisos => Set<Aviso>();
+    public DbSet<Evento> Eventos => Set<Evento>();
+    public DbSet<Material> Materiais => Set<Material>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -30,5 +33,9 @@ public class AppDbContext : DbContext
         b.Entity<Mensalidade>().Property(m => m.Valor).HasPrecision(10, 2);
         b.Entity<Usuario>().HasOne(u => u.Aluno).WithMany().HasForeignKey(u => u.AlunoId).OnDelete(DeleteBehavior.SetNull);
         b.Entity<Usuario>().HasOne(u => u.Professor).WithMany().HasForeignKey(u => u.ProfessorId).OnDelete(DeleteBehavior.SetNull);
+        // Apagar a turma não apaga avisos/eventos/materiais: eles viram gerais.
+        b.Entity<Aviso>().HasOne(a => a.Turma).WithMany().HasForeignKey(a => a.TurmaId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<Evento>().HasOne(e => e.Turma).WithMany().HasForeignKey(e => e.TurmaId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<Material>().HasOne(m => m.Turma).WithMany().HasForeignKey(m => m.TurmaId).OnDelete(DeleteBehavior.SetNull);
     }
 }

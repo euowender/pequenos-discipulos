@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { post } from '../api.js';
-import { cpfValido, mascaraCpf, mascaraTelefone } from '../util.js';
+import { api, post, salvarToken } from '../api.js';
+import { useAuth } from '../AuthContext.jsx';
+import { cpfValido, destinoPorPapel, mascaraCpf, mascaraTelefone } from '../util.js';
 import { definirDesafio } from './Login.jsx';
 import criancasLendo from '../assets/criancas-lendo.webp';
 
@@ -9,6 +10,7 @@ export default function Cadastro() {
   const [form, setForm] = useState({ nome: '', cpf: '', email: '', telefone: '', dataNascimento: '', senha: '' });
   const [erro, setErro] = useState('');
   const navigate = useNavigate();
+  const { setUsuario } = useAuth();
 
   function mudar(campo, valor) { setForm({ ...form, [campo]: valor }); }
 
@@ -19,6 +21,14 @@ export default function Cadastro() {
     if (form.senha.length < 8) { setErro('A senha precisa ter pelo menos 8 caracteres.'); return; }
     try {
       const r = await post('/api/auth/registro-aluno', { ...form, cpf: form.cpf.replace(/\D/g, '') });
+      // A conta da família já entra direto, sem 2FA (2FA é só da secretaria).
+      if (r.token) {
+        salvarToken(r.token);
+        const usuario = await api('/api/auth/eu').catch(() => ({ nome: r.nome, papel: r.papel }));
+        setUsuario(usuario);
+        navigate(destinoPorPapel(usuario.papel || r.papel));
+        return;
+      }
       definirDesafio(r.desafioToken);
       navigate('/configurar-2fa');
     } catch (err) { setErro(err.message); }

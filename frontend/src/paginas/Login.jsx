@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { post } from '../api.js';
+import { api, post, salvarToken } from '../api.js';
+import { useAuth } from '../AuthContext.jsx';
+import { destinoPorPapel } from '../util.js';
 import { MARCA, SUBTITULO } from '../marca.js';
 import arcaNoe from '../assets/arca-noe.webp';
 
@@ -13,12 +15,21 @@ export default function Login() {
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
   const navigate = useNavigate();
+  const { setUsuario } = useAuth();
 
   async function entrar(e) {
     e.preventDefault();
     setErro('');
     try {
       const r = await post('/api/auth/login', { email, senha });
+      // Professor e família entram direto; só a secretaria (Admin) passa pelo 2FA.
+      if (r.token) {
+        salvarToken(r.token);
+        const usuario = await api('/api/auth/eu').catch(() => ({ nome: r.nome, papel: r.papel }));
+        setUsuario(usuario);
+        navigate(destinoPorPapel(usuario.papel || r.papel));
+        return;
+      }
       definirDesafio(r.desafioToken);
       navigate(r.requerConfigurar2fa ? '/configurar-2fa' : '/verificar-2fa');
     } catch (err) { setErro(err.message); }

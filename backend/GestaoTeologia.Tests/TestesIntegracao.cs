@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using GestaoTeologia.Api.Dominio;
+using GestaoTeologia.Api.Infra;
 using GestaoTeologia.Api.Servicos;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace GestaoTeologia.Tests;
@@ -49,6 +52,8 @@ public class TestesIntegracao : IClassFixture<FabricaApi>, IAsyncLifetime
     private async Task<string> LoginCom2fa(string email, string senha)
     {
         var login = await PostJson("/api/auth/login", new { email, senha });
+        // Professor e Aluno entram direto (2FA é só para Admin).
+        if (login.TryGetProperty("token", out var direto)) return direto.GetString()!;
         var desafio = login.GetProperty("desafioToken").GetString()!;
         if (login.TryGetProperty("requerConfigurar2fa", out _))
         {
@@ -83,22 +88,36 @@ public class TestesIntegracao : IClassFixture<FabricaApi>, IAsyncLifetime
     }
 
     [Fact]
-    public async Task Login_PrimeiroAcesso_PedeConfigurar2fa()
+    public async Task RegistroAluno_RetornaTokenDireto_Sem2fa()
     {
         var email = $"novo-{Guid.NewGuid():N}@teologia.local";
         var registro = await PostJson("/api/auth/registro-aluno",
             new { nome = "Aluno Novo", cpf = "93541134780", email, telefone = "11999990001", dataNascimento = "2001-02-03", senha = "senha123" });
-        Assert.True(registro.GetProperty("requerConfigurar2fa").GetBoolean());
+        Assert.Equal("Aluno", registro.GetProperty("papel").GetString());
+        Assert.False(registro.TryGetProperty("desafioToken", out _));
+        var boletim = await GetJson("/api/aluno/boletim", registro.GetProperty("token").GetString()!);
+        Assert.Equal(0, boletim.GetArrayLength());
     }
 
     [Fact]
     public async Task Fluxo2fa_ConfigurarAtivarEVerificar()
     {
-        var token = await LoginCom2fa("professor@teologia.local", "prof123");
+        // 2FA é só para Admin: o fluxo completo roda na conta da secretaria.
+        var token = await LoginCom2fa("admin@teologia.local", "admin123");
         Assert.NotEmpty(token);
         // segundo login: pede código (não configurar)
-        var login2 = await PostJson("/api/auth/login", new { email = "professor@teologia.local", senha = "prof123" });
+        var login2 = await PostJson("/api/auth/login", new { email = "admin@teologia.local", senha = "admin123" });
         Assert.True(login2.GetProperty("requer2fa").GetBoolean());
+    }
+
+    private async Task<string> CriarAdminNovoAsync()
+    {
+        var email = $"admin-{Guid.NewGuid():N}@teologia.local";
+        using var scope = _fabrica.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Usuarios.Add(new Usuario { Nome = "Secretaria Teste", Email = email, SenhaHash = BCrypt.Net.BCrypt.HashPassword("admin123"), Papel = Papel.Admin });
+        await db.SaveChangesAsync();
+        return email;
     }
 
     [Fact]
@@ -115,7 +134,8 @@ public class TestesIntegracao : IClassFixture<FabricaApi>, IAsyncLifetime
     [Fact]
     public async Task Codigo2faErrado_401_E_RateLimit429()
     {
-        var login = await PostJson("/api/auth/login", new { email = "maria@teologia.local", senha = "aluno123" });
+        var email = await CriarAdminNovoAsync();
+        var login = await PostJson("/api/auth/login", new { email, senha = "admin123" });
         var desafio = login.GetProperty("desafioToken").GetString()!;
         var config = await PostJson("/api/auth/2fa/configurar", new { desafioToken = desafio, codigo = "000000" });
         var segredo = config.GetProperty("segredoManual").GetString()!;
@@ -133,7 +153,7 @@ public class TestesIntegracao : IClassFixture<FabricaApi>, IAsyncLifetime
     [Fact]
     public async Task SegredoNaoExpostoAposAtivacao()
     {
-        var token = await LoginCom2fa("joao@teologia.local", "aluno123");
+        var token = await LoginCom2fa("admin@teologia.local", "admin123");
         var eu = await GetJson("/api/auth/eu", token);
         Assert.True(eu.GetProperty("totpAtivado").GetBoolean());
         Assert.False(eu.TryGetProperty("segredoManual", out _));
@@ -319,6 +339,8 @@ public class TestesIntegracaoExtras : IClassFixture<FabricaApi>, IAsyncLifetime
     private async Task<string> LoginCom2fa(string email, string senha)
     {
         var login = await Ok(HttpMethod.Post, "/api/auth/login", new { email, senha });
+        // Professor e Aluno entram direto (2FA é só para Admin).
+        if (login.TryGetProperty("token", out var direto)) return direto.GetString()!;
         var desafio = login.GetProperty("desafioToken").GetString()!;
         if (login.TryGetProperty("requerConfigurar2fa", out _))
         {
@@ -345,14 +367,20 @@ public class TestesIntegracaoExtras : IClassFixture<FabricaApi>, IAsyncLifetime
     [Fact]
     public async Task Configurar2fa_JaAtivado_409()
     {
+        // 2FA é só para Admin: cria uma conta da secretaria nova e ativa o 2FA dela.
         var email = $"cfg-{Guid.NewGuid():N}@teologia.local";
-        var registro = await Ok(HttpMethod.Post, "/api/auth/registro-aluno",
-            new { nome = "Cfg", cpf = GerarCpfValido(), email, telefone = "1", dataNascimento = "2000-01-01", senha = "senha123" });
-        var desafio = registro.GetProperty("desafioToken").GetString()!;
+        using (var scope = _fabrica.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.Usuarios.Add(new Usuario { Nome = "Secretaria Cfg", Email = email, SenhaHash = BCrypt.Net.BCrypt.HashPassword("admin123"), Papel = Papel.Admin });
+            await db.SaveChangesAsync();
+        }
+        var login1 = await Ok(HttpMethod.Post, "/api/auth/login", new { email, senha = "admin123" });
+        var desafio = login1.GetProperty("desafioToken").GetString()!;
         var config = await Ok(HttpMethod.Post, "/api/auth/2fa/configurar", new { desafioToken = desafio, codigo = "000000" });
         var segredo = config.GetProperty("segredoManual").GetString()!;
         await Ok(HttpMethod.Post, "/api/auth/2fa/ativar", new { desafioToken = desafio, codigo = _totp.GerarCodigo(segredo, DateTimeOffset.UtcNow) });
-        var login = await Ok(HttpMethod.Post, "/api/auth/login", new { email, senha = "senha123" });
+        var login = await Ok(HttpMethod.Post, "/api/auth/login", new { email, senha = "admin123" });
         var (status, _) = await Enviar(HttpMethod.Post, "/api/auth/2fa/configurar",
             new { desafioToken = login.GetProperty("desafioToken").GetString()!, codigo = "000000" });
         Assert.Equal(HttpStatusCode.Conflict, status);

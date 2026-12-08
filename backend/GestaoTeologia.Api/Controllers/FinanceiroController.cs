@@ -116,4 +116,37 @@ public class DashboardController : BaseController
             aReceberMes,
         });
     }
+
+    /// Dados para os gráficos do painel: últimos 6 meses, inadimplência e alunos por turma.
+    [HttpGet("graficos")]
+    public async Task<IActionResult> Graficos()
+    {
+        var hoje = DateOnly.FromDateTime(DateTime.UtcNow);
+        var mensalidades = await _db.Mensalidades.ToListAsync();
+
+        var meses = new List<object>();
+        for (var i = 5; i >= 0; i--)
+        {
+            var comp = hoje.AddMonths(-i);
+            var recebido = mensalidades
+                .Where(m => m.Status == StatusMensalidade.Paga && m.DataPagamento is DateOnly dp && dp.Year == comp.Year && dp.Month == comp.Month)
+                .Sum(m => m.Valor);
+            var aReceber = mensalidades
+                .Where(m => m.CompetenciaAno == comp.Year && m.CompetenciaMes == comp.Month &&
+                    MensalidadeService.StatusEfetivo(m, hoje) is StatusMensalidade.Pendente or StatusMensalidade.Vencida)
+                .Sum(m => m.Valor);
+            meses.Add(new { ano = comp.Year, mes = comp.Month, recebido, aReceber });
+        }
+
+        var vencidas = mensalidades.Where(m => m.Status == StatusMensalidade.Pendente && m.Vencimento < hoje).ToList();
+        var turmas = await _db.Turmas.OrderBy(t => t.Nome).ToListAsync();
+        var matriculasAtivas = await _db.Matriculas.Where(m => m.Status == StatusMatricula.Ativa).ToListAsync();
+
+        return Ok(new
+        {
+            meses,
+            inadimplencia = new { quantidade = vencidas.Count, valor = vencidas.Sum(m => m.Valor) },
+            alunosPorTurma = turmas.Select(t => new { turmaNome = t.Nome, alunos = matriculasAtivas.Count(m => m.TurmaId == t.Id) }),
+        });
+    }
 }

@@ -22,6 +22,8 @@ builder.Services.AddScoped<CriptografiaService>();
 builder.Services.AddSingleton<Desafio2faRateLimit>();
 builder.Services.AddScoped<IPagamentoService, PagamentoManualService>();
 builder.Services.AddScoped<MensalidadeService>();
+builder.Services.AddSingleton<DevocionalService>();
+builder.Services.AddSingleton<ConquistaService>();
 
 var jwtSecret = builder.Configuration["Jwt:Secret"] ?? "segredo-dev-apenas-para-desenvolvimento-local-123456";
 builder.Configuration["Jwt:Secret"] = jwtSecret;
@@ -66,7 +68,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.EnsureCreated();
+    await BancoSetup.InicializarAsync(db);
     if (app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Seed:Enabled"))
         await Seed.AplicarAsync(db);
 }

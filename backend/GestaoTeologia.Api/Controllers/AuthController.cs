@@ -21,12 +21,18 @@ public class AuthController : ControllerBase
     public AuthController(AppDbContext db, JwtService jwt, TotpService totp, CriptografiaService cripto, Desafio2faRateLimit rateLimit)
     { _db = db; _jwt = jwt; _totp = totp; _cripto = cripto; _rateLimit = rateLimit; }
 
+    private const string Erro2faSomenteAdmin = "A verificação em duas etapas é apenas para contas da secretaria.";
+
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest req)
     {
         var usuario = await _db.Usuarios.FirstOrDefaultAsync(u => u.Email == req.Email.ToLowerInvariant());
         if (usuario is null || !BCrypt.Net.BCrypt.Verify(req.Senha, usuario.SenhaHash))
             return Unauthorized(new { erro = "E-mail ou senha inválidos." });
+
+        // 2FA é apenas para a secretaria (Admin). Professor e Aluno entram direto.
+        if (usuario.Papel != Papel.Admin)
+            return Ok(new { token = _jwt.GerarTokenAcesso(usuario), nome = usuario.Nome, papel = usuario.Papel.ToString() });
 
         var desafio = _jwt.GerarTokenDesafio2fa(usuario);
         if (!usuario.TotpAtivado)
@@ -52,7 +58,7 @@ public class AuthController : ControllerBase
         var usuario = new Usuario { Nome = req.Nome, Email = email, SenhaHash = BCrypt.Net.BCrypt.HashPassword(req.Senha), Papel = Papel.Aluno, AlunoId = aluno.Id };
         _db.Usuarios.Add(usuario);
         await _db.SaveChangesAsync();
-        return StatusCode(201, new { alunoId = aluno.Id, requerConfigurar2fa = true, desafioToken = _jwt.GerarTokenDesafio2fa(usuario) });
+        return StatusCode(201, new { alunoId = aluno.Id, token = _jwt.GerarTokenAcesso(usuario), nome = usuario.Nome, papel = usuario.Papel.ToString() });
     }
 
     /// Gera um novo segredo TOTP (ainda não ativado) e devolve QR (otpauth) + chave manual.
@@ -63,6 +69,7 @@ public class AuthController : ControllerBase
         if (validado is null) return Unauthorized(new { erro = "Desafio expirado ou inválido. Faça login novamente." });
         var usuario = await _db.Usuarios.FindAsync(validado.Value.UsuarioId);
         if (usuario is null) return Unauthorized(new { erro = "Usuário não encontrado." });
+        if (usuario.Papel != Papel.Admin) return StatusCode(403, new { erro = Erro2faSomenteAdmin });
         if (usuario.TotpAtivado) return Conflict(new { erro = "O 2FA já está ativado para esta conta." });
 
         var segredo = _totp.GerarSegredoBase32();
@@ -80,6 +87,7 @@ public class AuthController : ControllerBase
         var (usuarioId, jti) = validado.Value;
         if (_rateLimit.Bloqueado(jti)) return StatusCode(429, new { erro = "Muitas tentativas. Faça login novamente." });
         var usuario = await _db.Usuarios.FindAsync(usuarioId);
+        if (usuario is not null && usuario.Papel != Papel.Admin) return StatusCode(403, new { erro = Erro2faSomenteAdmin });
         if (usuario is null || usuario.TotpSecretCriptografado is null)
             return BadRequest(new { erro = "Configure o 2FA antes de ativar." });
         if (usuario.TotpAtivado) return Conflict(new { erro = "O 2FA já está ativado." });
@@ -105,6 +113,7 @@ public class AuthController : ControllerBase
         var (usuarioId, jti) = validado.Value;
         if (_rateLimit.Bloqueado(jti)) return StatusCode(429, new { erro = "Muitas tentativas. Faça login novamente." });
         var usuario = await _db.Usuarios.FindAsync(usuarioId);
+        if (usuario is not null && usuario.Papel != Papel.Admin) return StatusCode(403, new { erro = Erro2faSomenteAdmin });
         if (usuario is null || !usuario.TotpAtivado || usuario.TotpSecretCriptografado is null)
             return BadRequest(new { erro = "2FA não configurado para esta conta." });
 

@@ -154,6 +154,53 @@ public class TurmasController : BaseController
             .Select(m => new { m.Aluno!.Id, m.Aluno.Nome, MatriculaId = m.Id }).ToListAsync();
         return Ok(alunos);
     }
+
+    /// Resumo da turma para o professor: médias, frequência e alunos que precisam de atenção.
+    [HttpGet("{id}/resumo")]
+    public async Task<IActionResult> Resumo(int id)
+    {
+        var turma = await _db.Turmas.FindAsync(id);
+        if (turma is null) return NotFound(new { erro = "Turma não encontrada." });
+        if (PapelAtual == "Professor" && turma.ProfessorId != ProfessorIdAtual) return Forbid();
+
+        var alunos = await _db.Matriculas.Include(m => m.Aluno)
+            .Where(m => m.TurmaId == id && m.Status == StatusMatricula.Ativa)
+            .Select(m => m.Aluno!).OrderBy(a => a.Nome).ToListAsync();
+        var disciplinaIds = await _db.Disciplinas.Where(d => d.TurmaId == id).Select(d => d.Id).ToListAsync();
+        var notas = await _db.Notas.Where(n => disciplinaIds.Contains(n.DisciplinaId)).ToListAsync();
+        var frequencias = await _db.Frequencias.Where(f => disciplinaIds.Contains(f.DisciplinaId)).ToListAsync();
+
+        var ptBr = new System.Globalization.CultureInfo("pt-BR");
+        var medias = new List<decimal>();
+        var atencao = new List<object>();
+        foreach (var aluno in alunos)
+        {
+            var media = MediaService.Calcular(notas.Where(n => n.AlunoId == aluno.Id).Select(n => (n.Tipo, n.Valor)));
+            if (media is decimal m) medias.Add(m);
+            var freqAluno = frequencias.Where(f => f.AlunoId == aluno.Id).ToList();
+            decimal? faltasPercentual = freqAluno.Count > 0
+                ? Math.Round((decimal)freqAluno.Count(f => !f.Presente) / freqAluno.Count * 100, 1)
+                : null;
+
+            var motivos = new List<string>();
+            if (media is decimal mm && mm < 6) motivos.Add($"Média {mm.ToString("0.0", ptBr)} abaixo de 6");
+            if (faltasPercentual is decimal fp && fp > 25) motivos.Add($"Faltas em {fp.ToString("0.0", ptBr)}% das aulas");
+            if (motivos.Count > 0)
+                atencao.Add(new { alunoId = aluno.Id, nome = aluno.Nome, media, faltasPercentual, motivo = string.Join(" e ", motivos) });
+        }
+
+        return Ok(new
+        {
+            turmaId = turma.Id,
+            turmaNome = turma.Nome,
+            totalAlunos = alunos.Count,
+            mediaGeral = medias.Count > 0 ? Math.Round(medias.Average(), 2) : (decimal?)null,
+            frequenciaMedia = frequencias.Count > 0
+                ? Math.Round((decimal)frequencias.Count(f => f.Presente) / frequencias.Count * 100, 1)
+                : (decimal?)null,
+            atencao,
+        });
+    }
 }
 
 [ApiController]

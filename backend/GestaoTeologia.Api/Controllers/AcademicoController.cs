@@ -36,6 +36,41 @@ public class NotasController : BaseController
         return StatusCode(201, nota);
     }
 
+    /// Lança várias notas de uma vez (grade da turma): salva as válidas e reporta as inválidas.
+    [HttpPost("lote")]
+    public async Task<IActionResult> LancarLote(NotasLoteRequest req)
+    {
+        if (!Enum.TryParse<TipoNota>(req.Tipo, true, out var tipo)) return BadRequest(new { erro = "Tipo de nota inválido (Prova ou Trabalho)." });
+        var disciplina = await _db.Disciplinas.FindAsync(req.DisciplinaId);
+        if (disciplina is null) return BadRequest(new { erro = "Disciplina não encontrada." });
+        if (!await PodeAcessarDisciplina(req.DisciplinaId)) return Forbid();
+
+        var matriculados = await _db.Matriculas
+            .Where(m => m.TurmaId == disciplina.TurmaId && m.Status == StatusMatricula.Ativa)
+            .Select(m => m.AlunoId).ToListAsync();
+        var matriculadosSet = matriculados.ToHashSet();
+
+        var lancadas = 0;
+        var erros = new List<object>();
+        foreach (var item in req.Itens)
+        {
+            if (item.Valor < 0 || item.Valor > 10)
+            {
+                erros.Add(new { alunoId = item.AlunoId, erro = "A nota deve estar entre 0 e 10." });
+                continue;
+            }
+            if (!matriculadosSet.Contains(item.AlunoId))
+            {
+                erros.Add(new { alunoId = item.AlunoId, erro = "O aluno não está matriculado na turma desta disciplina." });
+                continue;
+            }
+            _db.Notas.Add(new Nota { DisciplinaId = req.DisciplinaId, AlunoId = item.AlunoId, Tipo = tipo, Valor = item.Valor, Data = req.Data });
+            lancadas++;
+        }
+        await _db.SaveChangesAsync();
+        return Ok(new { lancadas, erros });
+    }
+
     [HttpGet]
     public async Task<IActionResult> Listar([FromQuery] int disciplinaId)
     {
@@ -72,6 +107,20 @@ public class FrequenciasController : BaseController
         await _db.SaveChangesAsync();
         return Ok(new { registradas = req.Itens.Count });
     }
+
+    /// Registros existentes de uma disciplina/data, para pré-preencher a chamada.
+    [HttpGet]
+    public async Task<IActionResult> Listar([FromQuery] int disciplinaId, [FromQuery] DateOnly data)
+    {
+        var disciplina = await _db.Disciplinas.Include(d => d.Turma).FirstOrDefaultAsync(d => d.Id == disciplinaId);
+        if (disciplina is null) return BadRequest(new { erro = "Disciplina não encontrada." });
+        if (PapelAtual == "Professor" && disciplina.Turma!.ProfessorId != ProfessorIdAtual) return Forbid();
+        var registros = await _db.Frequencias
+            .Where(f => f.DisciplinaId == disciplinaId && f.Data == data)
+            .OrderBy(f => f.AlunoId)
+            .Select(f => new { f.AlunoId, f.Presente }).ToListAsync();
+        return Ok(registros);
+    }
 }
 
 [ApiController]
@@ -81,7 +130,52 @@ public class AlunoAreaController : BaseController
 {
     private readonly AppDbContext _db;
     private readonly IPagamentoService _pagamento;
-    public AlunoAreaController(AppDbContext db, IPagamentoService pagamento) { _db = db; _pagamento = pagamento; }
+    private readonly DevocionalService _devocional;
+    private readonly ConquistaService _conquistas;
+    public AlunoAreaController(AppDbContext db, IPagamentoService pagamento, DevocionalService devocional, ConquistaService conquistas)
+    { _db = db; _pagamento = pagamento; _devocional = devocional; _conquistas = conquistas; }
+
+    /// Tela inicial da família: versículo da semana, conquistas, evolução,
+    /// próximos eventos e avisos recentes (sempre respeitando a visibilidade por turma).
+    [HttpGet("inicio")]
+    public async Task<IActionResult> Inicio()
+    {
+        var alunoId = AlunoIdAtual!.Value;
+        var hoje = DateOnly.FromDateTime(DateTime.UtcNow);
+        var visiveis = await Visibilidade.TurmasVisiveisAsync(_db, PapelAtual, ProfessorIdAtual, AlunoIdAtual);
+
+        var disciplinas = await _db.Matriculas.Where(m => m.AlunoId == alunoId && m.Status == StatusMatricula.Ativa)
+            .SelectMany(m => _db.Disciplinas.Where(d => d.TurmaId == m.TurmaId)).Distinct().ToListAsync();
+        var evolucao = new List<object>();
+        foreach (var d in disciplinas)
+        {
+            var notas = await _db.Notas.Where(n => n.DisciplinaId == d.Id && n.AlunoId == alunoId).ToListAsync();
+            evolucao.Add(new
+            {
+                disciplinaId = d.Id,
+                disciplina = d.Nome,
+                pontos = EvolucaoService.Agrupar(notas).Select(p => new { ano = p.Ano, mes = p.Mes, media = p.Media }),
+            });
+        }
+
+        var eventos = await _db.Eventos.Include(e => e.Turma)
+            .Where(e => e.Data >= hoje)
+            .OrderBy(e => e.Data).ThenBy(e => e.Hora).ThenBy(e => e.Id).ToListAsync();
+        var avisos = await _db.Avisos.Include(a => a.Turma)
+            .OrderByDescending(a => a.CriadoEm).ThenByDescending(a => a.Id).ToListAsync();
+
+        var versiculo = _devocional.DaSemana(hoje);
+        return Ok(new
+        {
+            versiculoSemana = new { referencia = versiculo.Referencia, texto = versiculo.Texto, devocional = versiculo.Devocional, semana = versiculo.Semana },
+            conquistas = await _conquistas.CalcularAsync(_db, alunoId, hoje),
+            evolucao,
+            proximosEventos = eventos.Where(e => Visibilidade.Visivel(e.TurmaId, visiveis)).Take(3)
+                .Select(e => new { e.Id, e.Titulo, e.Descricao, e.Data, e.Hora, e.Local, Tipo = e.Tipo.ToString(), e.TurmaId, TurmaNome = e.Turma?.Nome }),
+            avisosRecentes = avisos.Where(a => Visibilidade.Visivel(a.TurmaId, visiveis)).Take(3)
+                .Select(a => new { a.Id, a.Titulo, a.Texto, a.AutorNome, a.AutorPapel, a.TurmaId, TurmaNome = a.Turma?.Nome, a.CriadoEm }),
+        });
+    }
 
     [HttpGet("boletim")]
     public async Task<IActionResult> Boletim()
