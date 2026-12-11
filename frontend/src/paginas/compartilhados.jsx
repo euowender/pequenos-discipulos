@@ -11,7 +11,7 @@ export function AvisoServidorAcordando() {
   if (!aguardando) return null;
   return (
     <p className="aviso-acordando" role="status">
-      <strong>O servidor está acordando.</strong> Isso leva até um minuto na primeira entrada do dia. Aguarde, a gente continua sozinho…
+      <strong>O servidor está acordando.</strong> Na primeira entrada do dia isso pode levar alguns minutos. Aguarde, a gente continua sozinho…
     </p>
   );
 }

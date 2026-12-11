@@ -11,7 +11,8 @@ export function limparToken() { localStorage.removeItem(TOKEN_KEY); }
 // O backend gratuito dorme após ~15 min sem visitas. A primeira chamada
 // recebe a página de "acordando" da hospedagem (503 em HTML) em vez de JSON.
 // Em vez de mostrar erro, a chamada espera e tenta de novo sozinha por até
-// ~2 minutos, avisando a tela pelo canal abaixo.
+// ~5 minutos (o despertar real já passou de 2 minutos), avisando a tela
+// pelo canal abaixo.
 const ouvintesEspera = new Set();
 let chamadasAguardando = 0;
 
@@ -27,7 +28,7 @@ function notificarEspera() {
 }
 
 const STATUS_TRANSITORIOS = new Set([502, 503, 504]);
-const LIMITE_ESPERA_MS = 120_000;
+const LIMITE_ESPERA_MS = 300_000;
 const ESPERAS_MS = [2_000, 3_000, 5_000];
 
 const dormirPadrao = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
