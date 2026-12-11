@@ -398,7 +398,9 @@ public class TestesIntegracaoExtras : IClassFixture<FabricaApi>, IAsyncLifetime
     {
         var admin = await LoginCom2fa("admin@teologia.local", "admin123");
         var lista = await Ok(HttpMethod.Get, "/api/mensalidades?tamanho=100", null, admin);
-        var pendente = lista.GetProperty("itens").EnumerateArray().First(i => i.GetProperty("status").GetString() == "Pendente");
+        // Pendente ou Vencida: o status efetivo depende da data de hoje em relação
+        // ao vencimento do seed (dia 10); cancelar vale para ambas.
+        var pendente = lista.GetProperty("itens").EnumerateArray().First(i => i.GetProperty("status").GetString() is "Pendente" or "Vencida");
         var id = pendente.GetProperty("id").GetInt32();
         var cancelada = await Ok(HttpMethod.Post, $"/api/mensalidades/{id}/cancelar", null, admin);
         Assert.Equal("Cancelada", cancelada.GetProperty("status").GetString());
