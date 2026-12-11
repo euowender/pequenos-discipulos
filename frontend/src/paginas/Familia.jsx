@@ -3,7 +3,6 @@ import { api } from '../api.js';
 import { dataLocalIso, gradeCalendario, intervaloDoMes, nomeDoMes, rotuloTipoEvento } from '../util.js';
 import { CartaoAviso, CartaoEvento, CartaoMaterial, EstadoCarregando, EstadoErro, EstadoVazio } from './compartilhados.jsx';
 import criancas400 from '../assets/otimizadas/criancas-lendo-400.webp';
-import criancas640 from '../assets/otimizadas/criancas-lendo-640.webp';
 
 export function MuralAluno() {
   const [avisos, setAvisos] = useState(null);
@@ -139,7 +138,7 @@ export function MateriaisAluno() {
   return (
     <section className="pagina-suave">
       <div className="boas-vindas">
-        <img className="ilustracao" src={criancas400} srcSet={`${criancas400} 400w, ${criancas640} 640w`} sizes="(max-width: 640px) 92vw, 320px" alt="Crianças lendo um livro grande juntas sob uma árvore" />
+        <img className="ilustracao" src={criancas400} sizes="(max-width: 640px) 92vw, 320px" alt="Crianças lendo um livro grande juntas sob uma árvore" />
         <div>
           <h2>Materiais para a família</h2>
           <p>Atividades para imprimir, vídeos e leituras para continuar aprendendo em casa, juntinhos.</p>
