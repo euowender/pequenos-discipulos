@@ -1,12 +1,1 @@
-{
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "/api/proxy.js"
-    },
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
-  ]
-}
+{"$schema":"https://openapi.vercel.sh/vercel.json","rewrites":[{"destination":"https://BACKEND_PUBLIC_URL/api/:path*","source":"/api/:path*"},{"destination":"/index.html","source":"/((?!api/).*)"}]}

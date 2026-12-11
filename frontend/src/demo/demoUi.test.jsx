@@ -71,7 +71,7 @@ describe('modo demo — telas', () => {
     // Calendário
     fireEvent.click(screen.getByRole('link', { name: 'Calendário' }));
     expect(await screen.findByText('Calendário da turma')).toBeInTheDocument();
-    expect(screen.getByText('Cultinho das crianças')).toBeInTheDocument();
+    expect(screen.getAllByText('Cultinho das crianças').length).toBeGreaterThan(0);
 
     // Materiais com os 3 PDFs
     fireEvent.click(screen.getByRole('link', { name: 'Materiais' }));
