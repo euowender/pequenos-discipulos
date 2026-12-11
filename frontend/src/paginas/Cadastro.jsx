@@ -5,8 +5,8 @@ import { useAuth } from '../AuthContext.jsx';
 import { destinoPorPapel, emailValido, mascaraCpf, mascaraTelefone, telefoneValido, validarAlunoForm } from '../util.js';
 import { definirDesafio } from './Login.jsx';
 import { BannerDemo } from './compartilhados.jsx';
-import criancas400 from '../assets/otimizadas/criancas-lendo-400.webp';
-import criancas640 from '../assets/otimizadas/criancas-lendo-640.webp';
+import criancas400 from '../assets/otimizadas/criancas-lendo-400.webp.b64';
+import criancas640 from '../assets/otimizadas/criancas-lendo-640.webp.b64';
 
 export default function Cadastro() {
   const [form, setForm] = useState({ nome: '', cpf: '', email: '', telefone: '', dataNascimento: '', senha: '', confirmaSenha: '' });

@@ -4,8 +4,8 @@ import { api } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
 import { dataLocalIso, descricaoVencimento, formatarMoeda, resumoMensalidades, serieEvolucao } from '../util.js';
 import { CartaoAviso, CartaoEvento, Medalha } from './compartilhados.jsx';
-import cordeirinho400 from '../assets/otimizadas/cordeirinho-livro-400.webp';
-import cordeirinho640 from '../assets/otimizadas/cordeirinho-livro-640.webp';
+import cordeirinho400 from '../assets/otimizadas/cordeirinho-livro-400.webp.b64';
+import cordeirinho640 from '../assets/otimizadas/cordeirinho-livro-640.webp.b64';
 
 // Séries refinadas (Rodada 2): todas ≥ 4,5:1 sobre branco e com forma de marcador própria,
 // para o gráfico não depender só de cor.

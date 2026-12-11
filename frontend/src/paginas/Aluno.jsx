@@ -7,10 +7,10 @@ import {
 } from '../util.js';
 import { EstadoCarregando, EstadoErro, EstadoVazio, SeloStatusMensalidade } from './compartilhados.jsx';
 import { VERSICULO, VERSICULO_REF, CONTATO_SECRETARIA } from '../marca.js';
-import pomba400 from '../assets/otimizadas/pomba-oliveira-400.webp';
-import pomba640 from '../assets/otimizadas/pomba-oliveira-640.webp';
-import cordeirinho400 from '../assets/otimizadas/cordeirinho-livro-400.webp';
-import cordeirinho640 from '../assets/otimizadas/cordeirinho-livro-640.webp';
+import pomba400 from '../assets/otimizadas/pomba-oliveira-400.webp.b64';
+import pomba640 from '../assets/otimizadas/pomba-oliveira-640.webp.b64';
+import cordeirinho400 from '../assets/otimizadas/cordeirinho-livro-400.webp.b64';
+import cordeirinho640 from '../assets/otimizadas/cordeirinho-livro-640.webp.b64';
 
 const ICONES_SITUACAO = { Aprovado: '★', Recuperação: '◐', Reprovado: '▲', 'Sem notas': '—' };
 

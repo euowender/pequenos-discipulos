@@ -6,9 +6,9 @@ import { destinoPorPapel } from '../util.js';
 import { MARCA, SUBTITULO, TAGLINE, VERSICULO, VERSICULO_REF, CONTATO_SECRETARIA } from '../marca.js';
 import { CONTAS_DEMO, modoDemoAtivo } from '../demo/modoDemo.js';
 import { BannerDemo } from './compartilhados.jsx';
-import arcaFaixa from '../assets/otimizadas/arca-noe-faixa-960.webp';
-import arca640 from '../assets/otimizadas/arca-noe-640.webp';
-import arca960 from '../assets/otimizadas/arca-noe-960.webp';
+import arcaFaixa from '../assets/otimizadas/arca-noe-faixa-960.webp.b64';
+import arca640 from '../assets/otimizadas/arca-noe-640.webp.b64';
+import arca960 from '../assets/otimizadas/arca-noe-960.webp.b64';
 
 // O token de desafio 2FA fica só em memória (nunca em localStorage).
 export let desafioEmMemoria = null;

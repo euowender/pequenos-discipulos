@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { dataLocalIso, gradeCalendario, intervaloDoMes, nomeDoMes, rotuloTipoEvento } from '../util.js';
 import { CartaoAviso, CartaoEvento, CartaoMaterial, EstadoCarregando, EstadoErro, EstadoVazio } from './compartilhados.jsx';
-import criancas400 from '../assets/otimizadas/criancas-lendo-400.webp';
-import criancas640 from '../assets/otimizadas/criancas-lendo-640.webp';
+import criancas400 from '../assets/otimizadas/criancas-lendo-400.webp.b64';
+import criancas640 from '../assets/otimizadas/criancas-lendo-640.webp.b64';
 
 export function MuralAluno() {
   const [avisos, setAvisos] = useState(null);

@@ -7,8 +7,8 @@ import { destinoPorPapel } from '../util.js';
 import { desafioEmMemoria } from './Login.jsx';
 import { modoDemoAtivo, TEXTO_2FA_DEMO } from '../demo/modoDemo.js';
 import { BannerDemo } from './compartilhados.jsx';
-import pomba400 from '../assets/otimizadas/pomba-oliveira-400.webp';
-import pomba640 from '../assets/otimizadas/pomba-oliveira-640.webp';
+import pomba400 from '../assets/otimizadas/pomba-oliveira-400.webp.b64';
+import pomba640 from '../assets/otimizadas/pomba-oliveira-640.webp.b64';
 
 // O 2FA protege apenas o acesso da secretaria (Admin).
 // No modo demo, o 2FA é simulado de forma honesta: QR/chave de demonstração
