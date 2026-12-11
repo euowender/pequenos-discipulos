@@ -45,7 +45,10 @@ public class AlunosController : BaseController
         var aluno = await _db.Alunos.FindAsync(id);
         if (aluno is null) return NotFound(new { erro = "Aluno não encontrado." });
         if (!CpfValidator.Valido(req.Cpf)) return BadRequest(new { erro = "CPF inválido." });
-        aluno.Nome = req.Nome; aluno.Cpf = CpfValidator.SomenteDigitos(req.Cpf);
+        var cpfNovo = CpfValidator.SomenteDigitos(req.Cpf);
+        if (await _db.Alunos.AnyAsync(a => a.Cpf == cpfNovo && a.Id != id))
+            return Conflict(new { erro = "Já existe aluno com este CPF." });
+        aluno.Nome = req.Nome; aluno.Cpf = cpfNovo;
         aluno.Email = req.Email.ToLowerInvariant(); aluno.Telefone = req.Telefone; aluno.DataNascimento = req.DataNascimento;
         await _db.SaveChangesAsync();
         return Ok(aluno);

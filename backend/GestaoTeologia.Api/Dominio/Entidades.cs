@@ -24,6 +24,18 @@ public class Usuario
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
 }
 
+/// Código de recuperação do 2FA (apenas secretaria): guardado como hash SHA-256,
+/// de uso único. Permite entrar se o aplicativo autenticador for perdido.
+public class CodigoRecuperacao2fa
+{
+    public int Id { get; set; }
+    public int UsuarioId { get; set; }
+    public Usuario? Usuario { get; set; }
+    public string Hash { get; set; } = "";
+    public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
+    public DateTime? UsadoEm { get; set; }
+}
+
 public class Aluno
 {
     public int Id { get; set; }
@@ -118,6 +130,17 @@ public class Mensalidade
     public FormaPagamento? FormaPagamento { get; set; }
     public DateOnly? DataPagamento { get; set; }
     public string? Observacao { get; set; }
+}
+
+/// Lembrete de cobrança registrado pela secretaria (ex.: texto copiado para o WhatsApp da família).
+public class LembreteCobranca
+{
+    public int Id { get; set; }
+    public int MensalidadeId { get; set; }
+    public Mensalidade? Mensalidade { get; set; }
+    public string Canal { get; set; } = "WhatsApp";
+    public DateTime RegistradoEm { get; set; } = DateTime.UtcNow;
+    public int RegistradoPorUsuarioId { get; set; }
 }
 
 /// Aviso do mural. TurmaId nulo = aviso geral (todas as turmas).

@@ -379,7 +379,7 @@ describe('demoApi — secretaria (admin)', () => {
     expect(alunos.conteudo).toContain('Maria Clara Santos;52998224725;maria@teologia.local');
 
     const mensalidades = gerarCsvDemo('/api/exportacoes/mensalidades.csv', token);
-    expect(mensalidades.conteudo).toContain('Aluno;Turma;Competência;Valor;Vencimento;Status');
+    expect(mensalidades.conteudo).toContain('Aluno;Turma;Mês;Valor;Vencimento;Status');
     expect(mensalidades.conteudo).toContain('180,00');
     expect(mensalidades.conteudo).toContain('Vencida');
 
@@ -439,5 +439,76 @@ describe('integração com api.js', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe('demoApi — contratos da revisão sênior', () => {
+  beforeEach(() => reiniciarDemo(HOJE));
+
+  it('inadimplentes traz alunoId, telefone do responsável e último lembrete', async () => {
+    const token = await loginAdmin();
+    const lista = await get('/api/mensalidades/inadimplentes', token);
+    expect(lista.length).toBeGreaterThan(0);
+    const joao = lista.find((m) => m.alunoNome === 'João Pedro Almeida');
+    expect(joao.alunoId).toBe(2);
+    expect(joao.telefoneResponsavel).toBe('11987654322');
+    expect(joao).toHaveProperty('ultimoLembreteEm', null);
+  });
+
+  it('lembrete registra, conta e aparece nos inadimplentes', async () => {
+    const token = await loginAdmin();
+    const lista = await get('/api/mensalidades/inadimplentes', token);
+    const alvo = lista[0];
+    const r = await post(`/api/mensalidades/${alvo.id}/lembrete`, { canal: 'WhatsApp' }, token);
+    expect(r.totalLembretes).toBe(1);
+    expect(r.lembreteEm).toBeTruthy();
+    const depois = await get('/api/mensalidades/inadimplentes', token);
+    expect(depois.find((m) => m.id === alvo.id).ultimoLembreteEm).toBe(r.lembreteEm);
+  });
+
+  it('lembrete em mensalidade paga é recusado', async () => {
+    const token = await loginAdmin();
+    const pagas = await get('/api/mensalidades?tamanho=100', token);
+    const paga = pagas.itens.find((m) => m.status === 'Paga');
+    await expect(post(`/api/mensalidades/${paga.id}/lembrete`, { canal: 'WhatsApp' }, token))
+      .rejects.toThrow(/já está paga/);
+  });
+
+  it('família atualiza e-mail e telefone do perfil', async () => {
+    const token = await loginFamilia();
+    const atualizado = await put('/api/aluno/perfil', { email: 'nova-familia@exemplo.com', telefone: '11977776666' }, token);
+    expect(atualizado.email).toBe('nova-familia@exemplo.com');
+    expect(atualizado.telefone).toBe('11977776666');
+    const perfil = await get('/api/aluno/perfil', token);
+    expect(perfil.email).toBe('nova-familia@exemplo.com');
+    const relogin = await post('/api/auth/login', { email: 'nova-familia@exemplo.com', senha: 'aluno123' });
+    expect(relogin.token).toBeTruthy();
+  });
+
+  it('perfil recusa e-mail inválido e e-mail de outra conta', async () => {
+    const token = await loginFamilia();
+    await expect(put('/api/aluno/perfil', { email: 'invalido', telefone: '' }, token)).rejects.toThrow(/e-mail/i);
+    await expect(put('/api/aluno/perfil', { email: 'joao@teologia.local', telefone: '' }, token)).rejects.toThrow(/já está em uso/);
+  });
+
+  it('mensalidades da família incluem a forma de pagamento', async () => {
+    const token = await loginFamilia();
+    const lista = await get('/api/aluno/mensalidades', token);
+    const paga = lista.find((m) => m.status === 'Paga');
+    expect(paga.formaPagamento).toBeTruthy();
+  });
+
+  it('secretaria edita aluno e curso (PUT) e cadastra professor com acesso', async () => {
+    const token = await loginAdmin();
+    const aluno = await put('/api/alunos/1', { nome: 'Maria Clara Santos', cpf: '52998224725', email: 'maria@teologia.local', telefone: '11911112222', dataNascimento: '2017-05-12' }, token);
+    expect(aluno.telefone).toBe('11911112222');
+    await expect(put('/api/alunos/1', { nome: 'Maria Clara Santos', cpf: '39053344705', email: 'maria@teologia.local', telefone: '', dataNascimento: '2017-05-12' }, token))
+      .rejects.toThrow(/Já existe aluno com este CPF/);
+    const curso = await put('/api/cursos/1', { nome: 'Teologia para Crianças', descricao: 'Atualizado', cargaHoraria: 500, valorMensalidade: 190 }, token);
+    expect(curso.valorMensalidade).toBe(190);
+    const professor = await post('/api/professores', { nome: 'Profa. Nova', email: 'nova@teologia.local', senha: 'senha-nova-123' }, token);
+    expect(professor.id).toBeGreaterThan(0);
+    const acesso = await post('/api/auth/login', { email: 'nova@teologia.local', senha: 'senha-nova-123' });
+    expect(acesso.papel).toBe('Professor');
   });
 });

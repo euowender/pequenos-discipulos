@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
-  formatarMoeda, formatarData, formatarDataHora, dataLocalIso, mascaraCpf, mascaraTelefone, cpfValido, mediaPonderada, situacaoNota,
+  formatarMoeda, formatarData, formatarDataHora, dataLocalIso, mascaraCpf, mascaraTelefone, cpfValido, mediaPonderada, situacaoNota, rotuloSituacaoNota,
   destinoPorPapel, formatarPercentual, percentualProgresso, gradeCalendario, intervaloDoMes,
   serieEvolucao, escalaBarras, rotuloMes,
+  agruparInadimplentes, descricaoVencimento, formatarNota, parseNota,
+  primeiraMensalidadePreview, resumoMensalidades, rotuloFormaPagamento, rotuloPapel,
+  rotuloStatusMatricula, rotuloStatusMensalidade, textoLembreteCobranca, validarAlunoForm,
 } from './util.js';
 
 describe('formatarMoeda', () => {
@@ -85,6 +88,9 @@ describe('mediaPonderada', () => {
 describe('situacaoNota', () => {
   it.each([[9, 'Aprovado'], [7, 'Aprovado'], [6, 'Recuperação'], [5, 'Recuperação'], [4, 'Reprovado'], [null, 'Sem notas']])(
     'média %s -> %s', (media, esperado) => { expect(situacaoNota(media)).toBe(esperado); });
+
+  it.each([[9, 'Indo muito bem'], [6, 'Em crescimento'], [4, 'Precisa de apoio'], [null, 'Sem notas ainda']])(
+    'rótulo para a família: média %s -> %s', (media, esperado) => { expect(rotuloSituacaoNota(media)).toBe(esperado); });
 });
 
 describe('destinoPorPapel', () => {
@@ -187,5 +193,95 @@ describe('escalaBarras', () => {
   });
   it('tudo zero não divide por zero', () => {
     expect(escalaBarras([0, 0], 160)).toEqual([0, 0]);
+  });
+});
+
+describe('revisão sênior — vencimentos, inadimplência e validações', () => {
+  it('descricaoVencimento explica cada situação em português claro', () => {
+    const hoje = '2026-12-11';
+    expect(descricaoVencimento({ status: 'Vencida', vencimento: '2026-12-10' }, hoje)).toMatch(/Venceu ontem/);
+    expect(descricaoVencimento({ status: 'Vencida', vencimento: '2026-12-01' }, hoje)).toMatch(/Vencida há 10 dias/);
+    expect(descricaoVencimento({ status: 'Pendente', vencimento: '2026-12-11' }, hoje)).toMatch(/Vence hoje/);
+    expect(descricaoVencimento({ status: 'Pendente', vencimento: '2026-12-12' }, hoje)).toMatch(/Vence amanhã/);
+    expect(descricaoVencimento({ status: 'Pendente', vencimento: '2026-12-20' }, hoje)).toMatch(/Vence em 9 dias/);
+    expect(descricaoVencimento({ status: 'Paga', vencimento: '2026-12-10', dataPagamento: '2026-12-09', formaPagamento: 'Pix' }, hoje)).toBe('Paga em 09/12/2026 via Pix');
+    expect(descricaoVencimento({ status: 'Cancelada', vencimento: '2026-12-10' }, hoje)).toMatch(/Cancelada/);
+  });
+
+  it('resumoMensalidades soma abertos, vencidos e próximos 7 dias', () => {
+    const lista = [
+      { status: 'Vencida', valor: 180, vencimento: '2026-12-05' },
+      { status: 'Pendente', valor: 180, vencimento: '2026-12-15' },
+      { status: 'Pendente', valor: 200, vencimento: '2026-12-25' },
+      { status: 'Paga', valor: 180, vencimento: '2026-11-10', dataPagamento: '2026-11-10' },
+    ];
+    const r = resumoMensalidades(lista, '2026-12-11');
+    expect(r.totalVencido).toBe(180);
+    expect(r.totalAberto).toBe(560);
+    expect(r.vencemEm7Dias).toHaveLength(1);
+    expect(r.proxima.vencimento).toBe('2026-12-05');
+    expect(resumoMensalidades(null).totalAberto).toBe(0);
+  });
+
+  it('agruparInadimplentes junta por aluno com total, atraso e contato', () => {
+    const grupos = agruparInadimplentes([
+      { id: 1, alunoId: 2, alunoNome: 'João', telefoneResponsavel: '11987654322', valor: 180, vencimento: '2026-11-05', diasAtraso: 36, competenciaMes: 11, competenciaAno: 2026 },
+      { id: 2, alunoId: 2, alunoNome: 'João', valor: 180, vencimento: '2026-12-05', diasAtraso: 6, competenciaMes: 12, competenciaAno: 2026, ultimoLembreteEm: '2026-12-08T13:00:00Z' },
+      { id: 3, alunoId: 8, alunoNome: 'Davi', valor: 200, vencimento: '2026-10-10', diasAtraso: 62, competenciaMes: 10, competenciaAno: 2026 },
+    ]);
+    expect(grupos).toHaveLength(2);
+    expect(grupos[0].alunoNome).toBe('Davi');
+    const joao = grupos.find((g) => g.alunoNome === 'João');
+    expect(joao.total).toBe(360);
+    expect(joao.vencimentoMaisAntigo).toBe('2026-11-05');
+    expect(joao.telefoneResponsavel).toBe('11987654322');
+    expect(joao.ultimoLembreteEm).toBe('2026-12-08T13:00:00Z');
+  });
+
+  it('textoLembreteCobranca monta lembrete pronto para WhatsApp', () => {
+    const texto = textoLembreteCobranca({
+      alunoNome: 'João Pedro Almeida', total: 360,
+      itens: [
+        { competenciaMes: 11, competenciaAno: 2026, valor: 180, vencimento: '2026-11-05' },
+        { competenciaMes: 12, competenciaAno: 2026, valor: 180, vencimento: '2026-12-05' },
+      ],
+    });
+    expect(texto).toMatch(/João/);
+    expect(texto).toMatch(/11\/2026/);
+    expect(texto).toMatch(/R\$\s?360,00/);
+    expect(texto).toMatch(/Pix/);
+  });
+
+  it('parseNota aceita vírgula e rejeita texto', () => {
+    expect(parseNota('8,5')).toBe(8.5);
+    expect(parseNota('9.5')).toBe(9.5);
+    expect(parseNota('')).toBeNull();
+    expect(parseNota('abc')).toBeNull();
+    expect(formatarNota(8.65)).toBe('8,7');
+    expect(formatarNota(null)).toBe('—');
+  });
+
+  it('validarAlunoForm devolve erros por campo em português', () => {
+    const erros = validarAlunoForm({ nome: 'Maria', cpf: '111', email: 'sem-arroba', telefone: '123', dataNascimento: '2030-01-01' }, '2026-12-11');
+    expect(erros.nome).toMatch(/nome completo/i);
+    expect(erros.cpf).toMatch(/CPF/);
+    expect(erros.email).toMatch(/e-mail/i);
+    expect(erros.telefone).toMatch(/telefone/i);
+    expect(erros.dataNascimento).toMatch(/futuro/i);
+    expect(validarAlunoForm({ nome: 'Maria Clara Santos', cpf: '529.982.247-25', email: 'maria@exemplo.com', telefone: '11987654321', dataNascimento: '2017-05-12' }, '2026-12-11')).toEqual({});
+  });
+
+  it('primeiraMensalidadePreview projeta competência e vencimento', () => {
+    expect(primeiraMensalidadePreview({ valorMensalidade: 180, diaVencimento: 20 }, '2026-12-11'))
+      .toEqual({ valor: 180, competenciaAno: 2026, competenciaMes: 12, vencimento: '2026-12-20' });
+    expect(primeiraMensalidadePreview({ valorMensalidade: 180, diaVencimento: 10 }, '2026-12-11').vencimento).toBe('2027-01-10');
+  });
+
+  it('rótulos claros de papel, matrícula e forma de pagamento', () => {
+    expect(rotuloPapel('Admin')).toBe('Secretaria');
+    expect(rotuloPapel('Aluno')).toBe('Família');
+    expect(rotuloStatusMatricula('Concluida')).toBe('Concluída');
+    expect(rotuloFormaPagamento('Transferencia')).toBe('Transferência');
+    expect(rotuloStatusMensalidade('Pendente')).toBe('A vencer');
   });
 });

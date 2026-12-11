@@ -90,7 +90,7 @@ describe('modo demo — telas', () => {
     // Mensalidades + documento de cobrança gerado no navegador
     fireEvent.click(screen.getByRole('link', { name: 'Mensalidades' }));
     expect(await screen.findByRole('heading', { name: 'Mensalidades' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Gerar boleto' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver documento de cobrança' }));
     await waitFor(() => expect(escrever).toHaveBeenCalled());
     expect(escrever.mock.calls[0][0]).toContain('Maria Clara Santos');
   });
@@ -168,7 +168,7 @@ describe('modo demo — telas', () => {
     // Financeiro com inadimplentes
     fireEvent.click(screen.getByRole('link', { name: 'Financeiro' }));
     expect(await screen.findByRole('heading', { name: 'Financeiro' })).toBeInTheDocument();
-    expect(screen.getAllByText(/vencida há/).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/[Vv]encida há/)).length).toBeGreaterThan(0);
 
     // Eventos: criar e excluir
     fireEvent.click(screen.getByRole('link', { name: 'Eventos' }));

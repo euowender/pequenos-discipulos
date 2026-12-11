@@ -7,7 +7,8 @@ import { destinoPorPapel } from '../util.js';
 import { desafioEmMemoria } from './Login.jsx';
 import { modoDemoAtivo, TEXTO_2FA_DEMO } from '../demo/modoDemo.js';
 import { BannerDemo } from './compartilhados.jsx';
-import pomba from '../assets/pomba-oliveira.webp';
+import pomba400 from '../assets/otimizadas/pomba-oliveira-400.webp';
+import pomba640 from '../assets/otimizadas/pomba-oliveira-640.webp';
 
 // O 2FA protege apenas o acesso da secretaria (Admin).
 // No modo demo, o 2FA é simulado de forma honesta: QR/chave de demonstração
@@ -28,6 +29,7 @@ export function Configurar2fa() {
   const [segredo, setSegredo] = useState('');
   const [codigo, setCodigo] = useState('');
   const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const canvasRef = useRef(null);
   const navigate = useNavigate();
   const { setUsuario } = useAuth();
@@ -45,18 +47,20 @@ export function Configurar2fa() {
   async function ativar(e) {
     e.preventDefault();
     setErro('');
+    if (codigo.length !== 6) { setErro(modoDemoAtivo() ? 'Digite o código completo de 6 dígitos do aplicativo (na demonstração, qualquer código de 6 dígitos serve).' : 'Digite o código completo de 6 dígitos do aplicativo.'); return; }
+    setEnviando(true);
     try {
       const r = await post('/api/auth/2fa/ativar', { desafioToken: desafioEmMemoria, codigo });
       salvarToken(r.token);
       setUsuario({ nome: r.nome, papel: r.papel });
       navigate(destinoPorPapel(r.papel));
-    } catch (err) { setErro(err.message); }
+    } catch (err) { setErro(err.message); } finally { setEnviando(false); }
   }
 
   return (
     <main className="centro pagina-suave">
       <form className="cartao" onSubmit={ativar}>
-        <img className="ilustracao" src={pomba} alt="Pombinha branca com ramo de oliveira e arco-íris" />
+        <img className="ilustracao" src={pomba400} srcSet={`${pomba400} 400w, ${pomba640} 640w`} sizes="(max-width: 520px) 92vw, 420px" alt="Pombinha branca com ramo de oliveira e arco-íris" />
         <h1>Um passo de segurança</h1>
         <BannerDemo />
         <Aviso2faDemo />
@@ -69,7 +73,7 @@ export function Configurar2fa() {
         <input id="chave" readOnly value={segredo} onFocus={(e) => e.target.select()} />
         <label htmlFor="codigo">Código de 6 dígitos do aplicativo</label>
         <input id="codigo" value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))} required inputMode="numeric" autoComplete="one-time-code" />
-        <button type="submit" className="primario">Ativar e entrar</button>
+        <button type="submit" className="primario" disabled={enviando}>{enviando ? 'Ativando…' : 'Ativar e entrar'}</button>
         {!modoDemoAtivo() && <p className="aviso">Guarde bem o aplicativo autenticador: sem ele, o acesso exige reset pela secretaria.</p>}
       </form>
     </main>
@@ -79,6 +83,7 @@ export function Configurar2fa() {
 export function Verificar2fa() {
   const [codigo, setCodigo] = useState('');
   const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const navigate = useNavigate();
   const { setUsuario } = useAuth();
 
@@ -87,18 +92,20 @@ export function Verificar2fa() {
   async function verificar(e) {
     e.preventDefault();
     setErro('');
+    if (codigo.length !== 6) { setErro(modoDemoAtivo() ? 'Digite o código completo de 6 dígitos do aplicativo (na demonstração, qualquer código de 6 dígitos serve).' : 'Digite o código completo de 6 dígitos do aplicativo.'); return; }
+    setEnviando(true);
     try {
       const r = await post('/api/auth/2fa/verificar', { desafioToken: desafioEmMemoria, codigo });
       salvarToken(r.token);
       setUsuario({ nome: r.nome, papel: r.papel });
       navigate(destinoPorPapel(r.papel));
-    } catch (err) { setErro(err.message); }
+    } catch (err) { setErro(err.message); } finally { setEnviando(false); }
   }
 
   return (
     <main className="centro pagina-suave">
       <form className="cartao" onSubmit={verificar}>
-        <img className="ilustracao" src={pomba} alt="Pombinha branca com ramo de oliveira e arco-íris" />
+        <img className="ilustracao" src={pomba400} srcSet={`${pomba400} 400w, ${pomba640} 640w`} sizes="(max-width: 520px) 92vw, 420px" alt="Pombinha branca com ramo de oliveira e arco-íris" />
         <h1>Quase lá!</h1>
         <BannerDemo />
         <Aviso2faDemo />
@@ -106,7 +113,7 @@ export function Verificar2fa() {
         {erro && <p role="alert" className="erro">{erro}</p>}
         <label htmlFor="codigo">Código</label>
         <input id="codigo" value={codigo} onChange={(e) => setCodigo(e.target.value.replace(/\D/g, '').slice(0, 6))} required inputMode="numeric" autoComplete="one-time-code" />
-        <button type="submit" className="primario">Entrar</button>
+        <button type="submit" className="primario" disabled={enviando}>{enviando ? 'Verificando…' : 'Entrar'}</button>
       </form>
     </main>
   );

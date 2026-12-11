@@ -50,7 +50,10 @@ describe('Login', () => {
 
   it('tem link para criar conta', () => {
     renderLogin();
-    expect(screen.getByRole('link', { name: 'Criar conta da família' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Crie o acesso da família' })).toBeInTheDocument();
+    expect(screen.getByText(/Aprendendo a Palavra com alegria/)).toBeInTheDocument();
+    expect(screen.getByText(/Provérbios 22:6/)).toBeInTheDocument();
+    expect(screen.getByText(/Boletim e medalhas/)).toBeInTheDocument();
   });
 
   it('aluno entra direto, sem passar pelo 2FA', async () => {

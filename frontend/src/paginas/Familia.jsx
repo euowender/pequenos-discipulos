@@ -1,21 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api.js';
 import { dataLocalIso, gradeCalendario, intervaloDoMes, nomeDoMes, rotuloTipoEvento } from '../util.js';
-import { CartaoAviso, CartaoEvento, CartaoMaterial } from './compartilhados.jsx';
-import criancasLendo from '../assets/criancas-lendo.webp';
+import { CartaoAviso, CartaoEvento, CartaoMaterial, EstadoCarregando, EstadoErro, EstadoVazio } from './compartilhados.jsx';
+import criancas400 from '../assets/otimizadas/criancas-lendo-400.webp';
+import criancas640 from '../assets/otimizadas/criancas-lendo-640.webp';
 
 export function MuralAluno() {
-  const [avisos, setAvisos] = useState([]);
+  const [avisos, setAvisos] = useState(null);
   const [erro, setErro] = useState('');
-  useEffect(() => { api('/api/avisos').then(setAvisos).catch((e) => setErro(e.message)); }, []);
+  const carregar = () => { setErro(''); setAvisos(null); api('/api/avisos').then(setAvisos).catch((e) => setErro(e.message)); };
+  useEffect(carregar, []);
   return (
     <section className="pagina-suave">
       <h2>Mural de avisos</h2>
       <p>Recados da secretaria e dos professores para a sua família.</p>
-      {erro && <p role="alert" className="erro">{erro}</p>}
-      {avisos.length === 0 && !erro
-        ? <p>Nenhum aviso por enquanto. Quando houver novidades, elas aparecem aqui.</p>
-        : <div className="lista-cartoes">{avisos.map((av) => <CartaoAviso key={av.id} aviso={av} />)}</div>}
+      {erro && <EstadoErro mensagem={`Não foi possível carregar os avisos: ${erro}`} aoTentarNovamente={carregar} />}
+      {!avisos && !erro && <EstadoCarregando texto="Carregando os avisos…" />}
+      {avisos && avisos.length === 0 && <EstadoVazio titulo="Nenhum aviso por enquanto" texto="Quando houver novidades da secretaria ou dos professores, elas aparecem aqui." />}
+      {avisos && avisos.length > 0 && <div className="lista-cartoes">{avisos.map((av) => <CartaoAviso key={av.id} aviso={av} />)}</div>}
     </section>
   );
 }
@@ -29,13 +31,15 @@ export function CalendarioAluno() {
   const [ano, setAno] = useState(hoje.getFullYear());
   const [mes, setMes] = useState(hoje.getMonth() + 1);
   const [eventosMes, setEventosMes] = useState([]);
+  const [carregandoMes, setCarregandoMes] = useState(true);
   const [proximos, setProximos] = useState([]);
   const [diaSelecionado, setDiaSelecionado] = useState(hojeIso());
   const [erro, setErro] = useState('');
 
   useEffect(() => {
     const { de, ate } = intervaloDoMes(ano, mes);
-    api(`/api/eventos?de=${de}&ate=${ate}`).then(setEventosMes).catch((e) => setErro(e.message));
+    setCarregandoMes(true);
+    api(`/api/eventos?de=${de}&ate=${ate}`).then(setEventosMes).catch((e) => setErro(e.message)).finally(() => setCarregandoMes(false));
   }, [ano, mes]);
 
   useEffect(() => {
@@ -59,6 +63,13 @@ export function CalendarioAluno() {
     setMes(novo.getUTCMonth() + 1);
   }
 
+  function voltarParaHoje() {
+    const agora = new Date();
+    setAno(agora.getFullYear());
+    setMes(agora.getMonth() + 1);
+    setDiaSelecionado(hojeIso());
+  }
+
   return (
     <section className="pagina-suave">
       <h2>Calendário da turma</h2>
@@ -68,7 +79,9 @@ export function CalendarioAluno() {
         <button type="button" onClick={() => mudarMes(-1)}>Mês anterior</button>
         <h3>{nomeDoMes(ano, mes)}</h3>
         <button type="button" onClick={() => mudarMes(1)}>Próximo mês</button>
+        <button type="button" onClick={voltarParaHoje}>Voltar para hoje</button>
       </div>
+      {carregandoMes && <EstadoCarregando texto="Carregando os eventos do mês…" />}
 
       <table className="calendario" aria-label={`Calendário de ${nomeDoMes(ano, mes)}`}>
         <thead>
@@ -114,22 +127,36 @@ export function CalendarioAluno() {
 }
 
 export function MateriaisAluno() {
-  const [materiais, setMateriais] = useState([]);
+  const [materiais, setMateriais] = useState(null);
   const [erro, setErro] = useState('');
-  useEffect(() => { api('/api/materiais').then(setMateriais).catch((e) => setErro(e.message)); }, []);
+  const [busca, setBusca] = useState('');
+  const carregar = () => { setErro(''); setMateriais(null); api('/api/materiais').then(setMateriais).catch((e) => setErro(e.message)); };
+  useEffect(carregar, []);
+  const filtrados = (materiais || []).filter((m) => {
+    const termo = busca.trim().toLowerCase();
+    return !termo || m.titulo.toLowerCase().includes(termo) || String(m.descricao || '').toLowerCase().includes(termo);
+  });
   return (
     <section className="pagina-suave">
       <div className="boas-vindas">
-        <img className="ilustracao" src={criancasLendo} alt="Crianças lendo um livro grande juntas sob uma árvore" />
+        <img className="ilustracao" src={criancas400} srcSet={`${criancas400} 400w, ${criancas640} 640w`} sizes="(max-width: 640px) 92vw, 320px" alt="Crianças lendo um livro grande juntas sob uma árvore" />
         <div>
           <h2>Materiais para a família</h2>
           <p>Atividades para imprimir, vídeos e leituras para continuar aprendendo em casa, juntinhos.</p>
         </div>
       </div>
-      {erro && <p role="alert" className="erro">{erro}</p>}
-      {materiais.length === 0 && !erro
-        ? <p>Os materiais vão aparecer aqui em breve.</p>
-        : <div className="grade materiais">{materiais.map((m) => <CartaoMaterial key={m.id} material={m} />)}</div>}
+      {erro && <EstadoErro mensagem={`Não foi possível carregar os materiais: ${erro}`} aoTentarNovamente={carregar} />}
+      {!materiais && !erro && <EstadoCarregando texto="Carregando os materiais…" />}
+      {materiais && materiais.length > 0 && (
+        <div className="filtros">
+          <label className="busca">Buscar material
+            <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Ex.: colorir, versículo, vídeo" />
+          </label>
+        </div>
+      )}
+      {materiais && materiais.length === 0 && <EstadoVazio titulo="Os materiais vão aparecer aqui em breve" texto="Atividades para imprimir, vídeos e leituras da turma chegam nesta tela." />}
+      {materiais && materiais.length > 0 && filtrados.length === 0 && <EstadoVazio titulo="Nenhum material encontrado" texto={`Nada encontrado para “${busca}”. Tente outra palavra.`} />}
+      {filtrados.length > 0 && <div className="grade materiais">{filtrados.map((m) => <CartaoMaterial key={m.id} material={m} />)}</div>}
     </section>
   );
 }

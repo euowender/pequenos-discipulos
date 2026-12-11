@@ -11,6 +11,8 @@ public record RegistroAlunoRequest(
     DateOnly DataNascimento,
     [Required(ErrorMessage = "Senha é obrigatória.")] [MinLength(8, ErrorMessage = "A senha deve ter ao menos 8 caracteres.")] string Senha);
 public record Verificar2faRequest([Required] string DesafioToken, [Required] string Codigo);
+public record Recuperar2faRequest([Required] string DesafioToken, [Required] string CodigoRecuperacao);
+public record RegenerarCodigosRequest([Required] string Codigo);
 public record Ativar2faRequest([Required] string Codigo);
 
 public record AlunoRequest(
@@ -29,6 +31,11 @@ public record FrequenciaRequest(int DisciplinaId, DateOnly Data, List<Frequencia
 public record FrequenciaItem(int AlunoId, bool Presente);
 public record GerarMensalidadesRequest(int MatriculaId, int AnoInicio, [Range(1, 12)] int MesInicio, [Range(1, 24)] int Quantidade);
 public record RegistrarPagamentoRequest(string Forma, DateOnly DataPagamento, string? Observacao);
+public record LembreteRequest(string? Canal);
+public record AtualizarPerfilAlunoRequest(
+    [Required(ErrorMessage = "Confira o e-mail: falta o @ ou o final (ex.: familia@email.com).")]
+    [EmailAddress(ErrorMessage = "Confira o e-mail: falta o @ ou o final (ex.: familia@email.com).")] string Email,
+    string? Telefone);
 
 public record AvisoRequest(
     [Required(ErrorMessage = "Título é obrigatório.")] string Titulo,

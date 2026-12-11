@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import InicioAluno from './InicioAluno.jsx';
+import InicioAluno, { fraseEvolucao } from './InicioAluno.jsx';
 import { Medalha } from './compartilhados.jsx';
 import { api } from '../api.js';
 
@@ -56,6 +56,7 @@ describe('InicioAluno', () => {
     expect(screen.getByText('Guardou a Palavra')).toBeInTheDocument();
     expect(screen.getByText('Falta 1 versículo para a medalha.')).toBeInTheDocument();
 
+    expect(screen.getByText(/As médias estão subindo: Histórias da Bíblia foi de 7,0 para 8,5/)).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Gráfico de evolução das médias por mês' })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: /Médias por mês/ })).toBeInTheDocument();
     expect(screen.getAllByText('Histórias da Bíblia').length).toBeGreaterThan(0);
@@ -84,5 +85,16 @@ describe('Medalha', () => {
     render(<Medalha conquista={INICIO.conquistas[0]} />);
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Medalha conquistada' })).toBeInTheDocument();
+  });
+});
+
+
+describe('fraseEvolucao', () => {
+  it('resume a maior variação com os números dos dados', () => {
+    expect(fraseEvolucao(INICIO.evolucao)).toBe('As médias estão subindo: Histórias da Bíblia foi de 7,0 para 8,5.');
+  });
+  it('retorna null sem dois meses de média', () => {
+    expect(fraseEvolucao([{ disciplina: 'X', pontos: [{ ano: 2026, mes: 1, media: 7 }] }])).toBeNull();
+    expect(fraseEvolucao([])).toBeNull();
   });
 });

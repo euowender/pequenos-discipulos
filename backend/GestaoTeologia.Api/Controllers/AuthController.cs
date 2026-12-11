@@ -17,18 +17,29 @@ public class AuthController : ControllerBase
     private readonly TotpService _totp;
     private readonly CriptografiaService _cripto;
     private readonly Desafio2faRateLimit _rateLimit;
+    private readonly LoginRateLimit _loginRateLimit;
+    private readonly Recuperacao2faService _recuperacao;
 
-    public AuthController(AppDbContext db, JwtService jwt, TotpService totp, CriptografiaService cripto, Desafio2faRateLimit rateLimit)
-    { _db = db; _jwt = jwt; _totp = totp; _cripto = cripto; _rateLimit = rateLimit; }
+    public AuthController(AppDbContext db, JwtService jwt, TotpService totp, CriptografiaService cripto, Desafio2faRateLimit rateLimit, LoginRateLimit loginRateLimit, Recuperacao2faService recuperacao)
+    { _db = db; _jwt = jwt; _totp = totp; _cripto = cripto; _rateLimit = rateLimit; _loginRateLimit = loginRateLimit; _recuperacao = recuperacao; }
 
     private const string Erro2faSomenteAdmin = "A verificação em duas etapas é apenas para contas da secretaria.";
 
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest req)
     {
-        var usuario = await _db.Usuarios.FirstOrDefaultAsync(u => u.Email == req.Email.ToLowerInvariant());
+        var email = req.Email.ToLowerInvariant();
+        if (_loginRateLimit.Bloqueado(email))
+            return StatusCode(429, new { erro = "Muitas tentativas de entrada. Aguarde alguns minutos e tente novamente." });
+
+        var usuario = await _db.Usuarios.FirstOrDefaultAsync(u => u.Email == email);
         if (usuario is null || !BCrypt.Net.BCrypt.Verify(req.Senha, usuario.SenhaHash))
+        {
+            if (_loginRateLimit.RegistrarFalha(email))
+                return StatusCode(429, new { erro = "Muitas tentativas de entrada. Aguarde alguns minutos e tente novamente." });
             return Unauthorized(new { erro = "E-mail ou senha inválidos." });
+        }
+        _loginRateLimit.Limpar(email);
 
         // 2FA é apenas para a secretaria (Admin). Professor e Aluno entram direto.
         if (usuario.Papel != Papel.Admin)
@@ -101,7 +112,9 @@ public class AuthController : ControllerBase
         usuario.TotpAtivado = true;
         await _db.SaveChangesAsync();
         _rateLimit.Limpar(jti);
-        return Ok(new { token = _jwt.GerarTokenAcesso(usuario), nome = usuario.Nome, papel = usuario.Papel.ToString() });
+        // Códigos de recuperação: mostrados uma única vez, para o caso de perder o autenticador.
+        var codigosRecuperacao = await _recuperacao.GerarNovosAsync(usuario.Id);
+        return Ok(new { token = _jwt.GerarTokenAcesso(usuario), nome = usuario.Nome, papel = usuario.Papel.ToString(), codigosRecuperacao });
     }
 
     /// Verifica o código nos logins seguintes.
@@ -125,6 +138,59 @@ public class AuthController : ControllerBase
         }
         _rateLimit.Limpar(jti);
         return Ok(new { token = _jwt.GerarTokenAcesso(usuario), nome = usuario.Nome, papel = usuario.Papel.ToString() });
+    }
+
+    /// Entra com um código de recuperação (uso único) quando o autenticador foi perdido.
+    [HttpPost("2fa/recuperar")]
+    public async Task<IActionResult> Recuperar2fa(Recuperar2faRequest req)
+    {
+        var validado = _jwt.ValidarDesafio(req.DesafioToken);
+        if (validado is null) return Unauthorized(new { erro = "Desafio expirado ou inválido. Faça login novamente." });
+        var (usuarioId, jti) = validado.Value;
+        if (_rateLimit.Bloqueado(jti)) return StatusCode(429, new { erro = "Muitas tentativas. Faça login novamente." });
+        var usuario = await _db.Usuarios.FindAsync(usuarioId);
+        if (usuario is not null && usuario.Papel != Papel.Admin) return StatusCode(403, new { erro = Erro2faSomenteAdmin });
+        if (usuario is null || !usuario.TotpAtivado)
+            return BadRequest(new { erro = "2FA não configurado para esta conta." });
+
+        if (!await _recuperacao.ConsumirAsync(usuario.Id, req.CodigoRecuperacao))
+        {
+            if (_rateLimit.RegistrarErro(jti)) return StatusCode(429, new { erro = "Muitas tentativas. Faça login novamente." });
+            return Unauthorized(new { erro = "Código de recuperação inválido ou já utilizado." });
+        }
+        _rateLimit.Limpar(jti);
+        return Ok(new
+        {
+            token = _jwt.GerarTokenAcesso(usuario),
+            nome = usuario.Nome,
+            papel = usuario.Papel.ToString(),
+            codigosRestantes = await _recuperacao.RestantesAsync(usuario.Id),
+        });
+    }
+
+    /// Quantos códigos de recuperação ainda não foram usados.
+    [Authorize(Roles = "Admin")]
+    [HttpGet("2fa/codigos-restantes")]
+    public async Task<IActionResult> CodigosRestantes()
+    {
+        var id = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")!.Value);
+        return Ok(new { restantes = await _recuperacao.RestantesAsync(id) });
+    }
+
+    /// Gera um conjunto novo de códigos (invalida os anteriores), confirmando com o código do autenticador.
+    [Authorize(Roles = "Admin")]
+    [HttpPost("2fa/codigos-regenerar")]
+    public async Task<IActionResult> RegenerarCodigos(RegenerarCodigosRequest req)
+    {
+        var id = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")!.Value);
+        var usuario = await _db.Usuarios.FindAsync(id);
+        if (usuario is null || !usuario.TotpAtivado || usuario.TotpSecretCriptografado is null)
+            return BadRequest(new { erro = "2FA não configurado para esta conta." });
+        var segredo = _cripto.Descriptografar(usuario.TotpSecretCriptografado);
+        if (!_totp.Validar(segredo, req.Codigo, DateTimeOffset.UtcNow))
+            return Unauthorized(new { erro = "Código inválido." });
+        var codigosRecuperacao = await _recuperacao.GerarNovosAsync(usuario.Id);
+        return Ok(new { codigosRecuperacao });
     }
 
     [Authorize]

@@ -285,12 +285,16 @@ public class MigrationsTests
             await using var db = CriarContexto(arquivo);
             await BancoSetup.InicializarAsync(db);
             var aplicadas = (await db.Database.GetAppliedMigrationsAsync()).ToList();
-            Assert.Equal(2, aplicadas.Count);
+            Assert.Equal(4, aplicadas.Count);
             Assert.EndsWith("_Inicial", aplicadas[0]);
             Assert.EndsWith("_AvisosEventosMateriais", aplicadas[1]);
+            Assert.EndsWith("_CodigosRecuperacao2fa", aplicadas[2]);
+            Assert.EndsWith("_LembretesCobranca", aplicadas[3]);
             Assert.Equal(0, await db.Avisos.CountAsync());
             Assert.Equal(0, await db.Eventos.CountAsync());
             Assert.Equal(0, await db.Materiais.CountAsync());
+            Assert.Equal(0, await db.CodigosRecuperacao2fa.CountAsync());
+            Assert.Equal(0, await db.LembretesCobranca.CountAsync());
         }
         finally { File.Delete(arquivo); }
     }
@@ -314,9 +318,11 @@ public class MigrationsTests
             await using var db = CriarContexto(arquivo);
             await BancoSetup.InicializarAsync(db);
             var aplicadas = (await db.Database.GetAppliedMigrationsAsync()).ToList();
-            Assert.Equal(2, aplicadas.Count);
+            Assert.Equal(4, aplicadas.Count);
             Assert.Equal(1, await db.Usuarios.CountAsync()); // dado antigo preservado
             Assert.Equal(0, await db.Avisos.CountAsync());   // tabelas novas criadas
+            Assert.Equal(0, await db.CodigosRecuperacao2fa.CountAsync());
+            Assert.Equal(0, await db.LembretesCobranca.CountAsync());
         }
         finally { File.Delete(arquivo); }
     }

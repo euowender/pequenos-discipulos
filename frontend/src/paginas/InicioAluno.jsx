@@ -2,11 +2,45 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
-import { serieEvolucao } from '../util.js';
+import { dataLocalIso, descricaoVencimento, formatarMoeda, resumoMensalidades, serieEvolucao } from '../util.js';
 import { CartaoAviso, CartaoEvento, Medalha } from './compartilhados.jsx';
-import cordeirinho from '../assets/cordeirinho-livro.webp';
+import cordeirinho400 from '../assets/otimizadas/cordeirinho-livro-400.webp';
+import cordeirinho640 from '../assets/otimizadas/cordeirinho-livro-640.webp';
 
-const CORES_SERIES = ['#7a5ea8', '#3d8fa8', '#e08a3c', '#5da85d', '#c25e8a', '#5e7ac2'];
+// Séries refinadas (Rodada 2): todas ≥ 4,5:1 sobre branco e com forma de marcador própria,
+// para o gráfico não depender só de cor.
+const CORES_SERIES = ['#5b3f8f', '#2f6e96', '#b45a1b', '#3f7a4a', '#a83a6b', '#4a5aa8'];
+
+function MarcadorSerie({ forma, x, y, cor, titulo }) {
+  const comum = { fill: cor };
+  const conteudo = <title>{titulo}</title>;
+  if (forma === 1) return <rect x={x - 4.5} y={y - 4.5} width="9" height="9" {...comum}>{conteudo}</rect>;
+  if (forma === 2) return <path d={`M ${x} ${y - 5.5} L ${x + 5} ${y + 4} L ${x - 5} ${y + 4} Z`} {...comum}>{conteudo}</path>;
+  if (forma === 3) return <path d={`M ${x} ${y - 5.5} L ${x + 5} ${y} L ${x} ${y + 5.5} L ${x - 5} ${y} Z`} {...comum}>{conteudo}</path>;
+  if (forma === 4) return <path d={`M ${x - 4} ${y - 4} L ${x + 4} ${y + 4} M ${x + 4} ${y - 4} L ${x - 4} ${y + 4}`} stroke={cor} strokeWidth="3" strokeLinecap="round">{conteudo}</path>;
+  if (forma === 5) return <path d={`M ${x} ${y - 5.5} L ${x + 1.8} ${y - 1.8} L ${x + 5.5} ${y - 1.5} L ${x + 2.6} ${y + 1.2} L ${x + 3.4} ${y + 5} L ${x} ${y + 3} L ${x - 3.4} ${y + 5} L ${x - 2.6} ${y + 1.2} L ${x - 5.5} ${y - 1.5} L ${x - 1.8} ${y - 1.8} Z`} {...comum}>{conteudo}</path>;
+  return <circle cx={x} cy={y} r="4.5" {...comum}>{conteudo}</circle>;
+}
+
+// Frase-resumo da evolução a partir dos próprios dados (sem número inventado):
+// usa a disciplina com maior variação entre o primeiro e o último mês com média.
+export function fraseEvolucao(evolucao) {
+  let melhor = null;
+  for (const serie of evolucao || []) {
+    const ordenados = [...(serie.pontos || [])].sort((a, b) => (Number(a.ano) - Number(b.ano)) || (Number(a.mes) - Number(b.mes)));
+    if (ordenados.length < 2) continue;
+    const primeiro = Number(ordenados[0].media);
+    const ultimo = Number(ordenados[ordenados.length - 1].media);
+    if (Number.isNaN(primeiro) || Number.isNaN(ultimo)) continue;
+    const variacao = ultimo - primeiro;
+    if (!melhor || Math.abs(variacao) > Math.abs(melhor.variacao)) melhor = { disciplina: serie.disciplina, primeiro, ultimo, variacao };
+  }
+  if (!melhor) return null;
+  const fmt = (n) => n.toFixed(1).replace('.', ',');
+  if (melhor.variacao > 0.05) return `As médias estão subindo: ${melhor.disciplina} foi de ${fmt(melhor.primeiro)} para ${fmt(melhor.ultimo)}.`;
+  if (melhor.variacao < -0.05) return `Para acompanhar de perto: ${melhor.disciplina} foi de ${fmt(melhor.primeiro)} para ${fmt(melhor.ultimo)} nos últimos meses.`;
+  return `As médias estão estáveis: ${melhor.disciplina} segue em ${fmt(melhor.ultimo)}.`;
+}
 
 export function GraficoEvolucao({ evolucao }) {
   const grafico = serieEvolucao(evolucao || []);
@@ -19,8 +53,8 @@ export function GraficoEvolucao({ evolucao }) {
       <svg viewBox={`0 0 ${largura} ${altura}`} role="img" aria-label="Gráfico de evolução das médias por mês">
         {[0, 5, 10].map((valor) => (
           <g key={valor}>
-            <line x1={margem} x2={largura - margem} y1={grafico.yDe(valor)} y2={grafico.yDe(valor)} stroke="#e4d9f2" />
-            <text x={margem - 6} y={grafico.yDe(valor) + 4} textAnchor="end" fontSize="11" fill="#6b6285">{valor}</text>
+            <line x1={margem} x2={largura - margem} y1={grafico.yDe(valor)} y2={grafico.yDe(valor)} stroke="#d9cfee" />
+            <text x={margem - 6} y={grafico.yDe(valor) + 4} textAnchor="end" fontSize="11" fill="#554a6b">{valor}</text>
           </g>
         ))}
         {grafico.series.map((serie, i) => (
@@ -29,14 +63,12 @@ export function GraficoEvolucao({ evolucao }) {
               <polyline points={serie.linha} fill="none" stroke={CORES_SERIES[i % CORES_SERIES.length]} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
             )}
             {serie.pontos.map((p, j) => (
-              <circle key={j} cx={p.x} cy={p.y} r="4.5" fill={CORES_SERIES[i % CORES_SERIES.length]}>
-                <title>{`${serie.disciplina} — ${p.rotulo}: média ${p.media}`}</title>
-              </circle>
+              <MarcadorSerie key={j} forma={i % CORES_SERIES.length} x={p.x} y={p.y} cor={CORES_SERIES[i % CORES_SERIES.length]} titulo={`${serie.disciplina} — ${p.rotulo}: média ${p.media}`} />
             ))}
           </g>
         ))}
         {grafico.meses.map((m) => (
-          <text key={m.rotulo} x={m.x} y={altura - 8} textAnchor="middle" fontSize="11" fill="#6b6285">{m.rotulo}</text>
+          <text key={m.rotulo} x={m.x} y={altura - 8} textAnchor="middle" fontSize="11" fill="#554a6b">{m.rotulo}</text>
         ))}
       </svg>
       <figcaption>
@@ -73,18 +105,22 @@ export function GraficoEvolucao({ evolucao }) {
 export default function InicioAluno() {
   const { usuario } = useAuth();
   const [inicio, setInicio] = useState(null);
+  const [mensalidades, setMensalidades] = useState([]);
   const [erro, setErro] = useState('');
 
   useEffect(() => {
     api('/api/aluno/inicio').then(setInicio).catch((e) => setErro(e.message));
+    api('/api/aluno/mensalidades').then(setMensalidades).catch(() => {});
   }, []);
+
+  const resumoFinanceiro = resumoMensalidades(mensalidades, dataLocalIso());
 
   const primeiroNome = (usuario?.nome || '').split(' ')[0];
 
   return (
     <section className="pagina-suave">
       <div className="boas-vindas">
-        <img className="ilustracao" src={cordeirinho} alt="Cordeirinho fofo ao lado de um livro aberto com luz" />
+        <img className="ilustracao" src={cordeirinho400} srcSet={`${cordeirinho400} 400w, ${cordeirinho640} 640w`} sizes="(max-width: 640px) 92vw, 240px" alt="Cordeirinho fofo ao lado de um livro aberto com luz" />
         <div>
           <h2>{primeiroNome ? `Olá, família de ${primeiroNome}!` : 'Olá, família!'}</h2>
           <p>Que alegria acompanhar o crescimento da criança na Palavra. Aqui estão o versículo da semana, as medalhas e os próximos passos da turma.</p>
@@ -96,6 +132,26 @@ export default function InicioAluno() {
 
       {inicio && (
         <>
+          {resumoFinanceiro.vencidas.length > 0 ? (
+            <div className="alerta-mensalidade alerta-vencida" role="alert">
+              <h3>Mensalidade vencida: {formatarMoeda(resumoFinanceiro.totalVencido)}</h3>
+              <p>A mais antiga {descricaoVencimento(resumoFinanceiro.vencidas[0]).toLowerCase()}. Veja os detalhes e o documento de cobrança.</p>
+              <p><Link to="/aluno/mensalidades">Ver mensalidades</Link></p>
+            </div>
+          ) : resumoFinanceiro.vencemEm7Dias.length > 0 ? (
+            <div className="alerta-mensalidade alerta-avencer" role="status">
+              <h3>Mensalidade vencendo em breve</h3>
+              <p>{descricaoVencimento(resumoFinanceiro.vencemEm7Dias[0])}: {formatarMoeda(resumoFinanceiro.vencemEm7Dias[0].valor)}.</p>
+              <p><Link to="/aluno/mensalidades">Ver mensalidades</Link></p>
+            </div>
+          ) : mensalidades.length > 0 && (
+            <div className="alerta-mensalidade alerta-emdia" role="status">
+              <h3>Mensalidades em dia</h3>
+              <p>Nenhuma mensalidade vencida ou vencendo nesta semana. Obrigado pela parceria com o curso.</p>
+              <p><Link to="/aluno/mensalidades">Ver mensalidades</Link></p>
+            </div>
+          )}
+
           {inicio.versiculoSemana && (
             <div className="cartao cartao-versiculo">
               <h3>Versículo da semana</h3>
@@ -125,6 +181,7 @@ export default function InicioAluno() {
 
           <h3 className="titulo-secao">Como as médias estão evoluindo</h3>
           <div className="cartao cartao-grafico">
+            {fraseEvolucao(inicio.evolucao) && <p className="frase-evolucao">{fraseEvolucao(inicio.evolucao)}</p>}
             <GraficoEvolucao evolucao={inicio.evolucao} />
           </div>
 

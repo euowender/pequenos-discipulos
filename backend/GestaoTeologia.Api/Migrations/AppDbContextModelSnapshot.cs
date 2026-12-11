@@ -100,6 +100,34 @@ namespace GestaoTeologia.Api.Migrations
                     b.ToTable("Avisos");
                 });
 
+            modelBuilder.Entity("GestaoTeologia.Api.Dominio.CodigoRecuperacao2fa", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Hash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("UsadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "Hash");
+
+                    b.ToTable("CodigosRecuperacao2fa");
+                });
+
             modelBuilder.Entity("GestaoTeologia.Api.Dominio.Curso", b =>
                 {
                     b.Property<int>("Id")
@@ -221,6 +249,34 @@ namespace GestaoTeologia.Api.Migrations
                         .IsUnique();
 
                     b.ToTable("Frequencias");
+                });
+
+            modelBuilder.Entity("GestaoTeologia.Api.Dominio.LembreteCobranca", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Canal")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("MensalidadeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("RegistradoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RegistradoPorUsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MensalidadeId", "RegistradoEm");
+
+                    b.ToTable("LembretesCobranca");
                 });
 
             modelBuilder.Entity("GestaoTeologia.Api.Dominio.Material", b =>
@@ -480,6 +536,17 @@ namespace GestaoTeologia.Api.Migrations
                     b.Navigation("Turma");
                 });
 
+            modelBuilder.Entity("GestaoTeologia.Api.Dominio.CodigoRecuperacao2fa", b =>
+                {
+                    b.HasOne("GestaoTeologia.Api.Dominio.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("GestaoTeologia.Api.Dominio.Disciplina", b =>
                 {
                     b.HasOne("GestaoTeologia.Api.Dominio.Turma", "Turma")
@@ -518,6 +585,17 @@ namespace GestaoTeologia.Api.Migrations
                     b.Navigation("Aluno");
 
                     b.Navigation("Disciplina");
+                });
+
+            modelBuilder.Entity("GestaoTeologia.Api.Dominio.LembreteCobranca", b =>
+                {
+                    b.HasOne("GestaoTeologia.Api.Dominio.Mensalidade", "Mensalidade")
+                        .WithMany()
+                        .HasForeignKey("MensalidadeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Mensalidade");
                 });
 
             modelBuilder.Entity("GestaoTeologia.Api.Dominio.Material", b =>

@@ -3,10 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, post, salvarToken } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
 import { destinoPorPapel } from '../util.js';
-import { MARCA, SUBTITULO } from '../marca.js';
+import { MARCA, SUBTITULO, TAGLINE, VERSICULO, VERSICULO_REF, CONTATO_SECRETARIA } from '../marca.js';
 import { CONTAS_DEMO, modoDemoAtivo } from '../demo/modoDemo.js';
 import { BannerDemo } from './compartilhados.jsx';
-import arcaNoe from '../assets/arca-noe.webp';
+import arcaFaixa from '../assets/otimizadas/arca-noe-faixa-960.webp';
+import arca640 from '../assets/otimizadas/arca-noe-640.webp';
+import arca960 from '../assets/otimizadas/arca-noe-960.webp';
 
 // O token de desafio 2FA fica só em memória (nunca em localStorage).
 export let desafioEmMemoria = null;
@@ -15,13 +17,17 @@ export function definirDesafio(token) { desafioEmMemoria = token; }
 export default function Login() {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [ajudaAberta, setAjudaAberta] = useState(false);
   const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const navigate = useNavigate();
   const { setUsuario } = useAuth();
 
   async function entrar(e) {
     e.preventDefault();
     setErro('');
+    setEnviando(true);
     try {
       const r = await post('/api/auth/login', { email, senha });
       // Professor e família entram direto; só a secretaria (Admin) passa pelo 2FA.
@@ -34,7 +40,7 @@ export default function Login() {
       }
       definirDesafio(r.desafioToken);
       navigate(r.requerConfigurar2fa ? '/configurar-2fa' : '/verificar-2fa');
-    } catch (err) { setErro(err.message); }
+    } catch (err) { setErro(err.message); } finally { setEnviando(false); }
   }
 
   const demo = modoDemoAtivo();
@@ -42,11 +48,12 @@ export default function Login() {
   return (
     <main className="centro pagina-suave">
       <div className="cartao cartao-login">
-        <img className="ilustracao" src={arcaNoe} alt="Arca de Noé com animaizinhos sorridentes sob um arco-íris" />
+        <img className="ilustracao ilustracao-faixa" src={arcaFaixa} srcSet={`${arca640} 640w, ${arca960} 960w`} sizes="(max-width: 520px) 92vw, 480px" alt="Arca de Noé com animaizinhos sorridentes sob um arco-íris" />
         <h1>{MARCA}</h1>
         <p className="subtitulo">{SUBTITULO}</p>
+        <p className="tagline">{TAGLINE}</p>
         <BannerDemo />
-        <p>Que bom ter você aqui! Entre com o e-mail e a senha da família para acompanhar as notas e as mensalidades da criança.</p>
+        <p>Que bom ter você aqui! Entre para acompanhar as notas, as medalhas e as mensalidades da sua criança, tudo em um só lugar.</p>
         {demo && (
           <section className="contas-demo" aria-label="Contas de demonstração">
             <h2>Explore a demonstração</h2>
@@ -74,10 +81,32 @@ export default function Login() {
           <label htmlFor="email">E-mail</label>
           <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
           <label htmlFor="senha">Senha</label>
-          <input id="senha" type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required autoComplete="current-password" />
-          <button type="submit" className="primario grande">Entrar</button>
+          <div className="senha-wrap">
+            <input id="senha" type={mostrarSenha ? 'text' : 'password'} value={senha} onChange={(e) => setSenha(e.target.value)} required autoComplete="current-password" />
+            <button type="button" aria-pressed={mostrarSenha} onClick={() => setMostrarSenha(!mostrarSenha)}>{mostrarSenha ? 'Ocultar' : 'Mostrar'}</button>
+          </div>
+          <button type="submit" className="primario grande" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
         </form>
-        <p>Primeira vez por aqui? <Link to="/cadastro">Criar conta da família</Link></p>
+        <div className="ajuda-login">
+          <button type="button" className="link-ajuda" aria-expanded={ajudaAberta} onClick={() => setAjudaAberta(!ajudaAberta)}>Esqueci minha senha</button>
+          <button type="button" className="link-ajuda" aria-expanded={ajudaAberta} onClick={() => setAjudaAberta(!ajudaAberta)}>Preciso de ajuda para entrar</button>
+        </div>
+        {ajudaAberta && (
+          <div className="painel-ajuda" role="note">
+            <p><strong>Sem problemas, a gente ajuda.</strong> A senha é recuperada com a secretaria do curso: fale com a secretaria{CONTATO_SECRETARIA ? ` (${CONTATO_SECRETARIA})` : ''} que ela confirma quem você é e libera um novo acesso.</p>
+            <p>Se você é da secretaria e perdeu o aplicativo autenticador, use um dos códigos de recuperação guardados na ativação do 2FA.</p>
+          </div>
+        )}
+        <div className="oque" aria-label="O que você encontra aqui">
+          <div>Boletim e medalhas</div>
+          <div>Mensalidades claras</div>
+          <div>Avisos da turma</div>
+        </div>
+        <p className="primeira-vez">
+          Sua criança já está matriculada? <Link to="/cadastro">Crie o acesso da família</Link>.
+          Se ainda não está, fale com a secretaria do curso{CONTATO_SECRETARIA ? `: ${CONTATO_SECRETARIA}` : ''} para saber como matricular.
+        </p>
+        <p className="versiculo-rodape">{VERSICULO} <strong>{VERSICULO_REF}</strong></p>
       </div>
     </main>
   );

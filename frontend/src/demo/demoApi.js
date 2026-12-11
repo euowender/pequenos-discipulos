@@ -364,10 +364,13 @@ function mapearMatricula(m) {
 
 function mapearMensalidade(m) {
   const matricula = estado.matriculas.find((x) => x.id === m.matriculaId);
+  const aluno = estado.alunos.find((a) => a.id === matricula?.alunoId);
   return {
-    id: m.id, alunoNome: nomeAluno(matricula?.alunoId), matriculaId: m.matriculaId,
+    id: m.id, alunoId: matricula?.alunoId ?? null, alunoNome: nomeAluno(matricula?.alunoId), matriculaId: m.matriculaId,
+    telefoneResponsavel: aluno?.telefone || null,
     competenciaAno: m.competenciaAno, competenciaMes: m.competenciaMes, valor: m.valor,
     vencimento: m.vencimento, status: statusEfetivo(m), dataPagamento: m.dataPagamento, formaPagamento: m.formaPagamento,
+    ultimoLembreteEm: m.ultimoLembreteEm || null,
   };
 }
 
@@ -641,7 +644,7 @@ export function gerarCsvDemo(caminho, token) {
     return { nome: 'alunos.csv', conteudo: montarCsv(linhas) };
   }
   if (rota === '/api/exportacoes/mensalidades.csv') {
-    const linhas = [['Aluno', 'Turma', 'Competência', 'Valor', 'Vencimento', 'Status', 'DataPagamento', 'FormaPagamento']];
+    const linhas = [['Aluno', 'Turma', 'Mês', 'Valor', 'Vencimento', 'Status', 'DataPagamento', 'FormaPagamento']];
     const ordenadas = [...estado.mensalidades].sort((x, y) => {
       const mx = estado.matriculas.find((m) => m.id === x.matriculaId);
       const my = estado.matriculas.find((m) => m.id === y.matriculaId);
@@ -691,7 +694,7 @@ function gerarBoletoHtml(mensalidade) {
 <tr><td><strong>Aluno</strong></td><td>${escaparHtml(aluno?.nome)}</td></tr>
 <tr><td><strong>CPF</strong></td><td>${escaparHtml(mascaraCpf(aluno?.cpf))}</td></tr>
 <tr><td><strong>Curso</strong></td><td>${escaparHtml(curso?.nome)}</td></tr>
-<tr><td><strong>Competência</strong></td><td>${competencia}</td></tr>
+<tr><td><strong>Mês</strong></td><td>${competencia}</td></tr>
 <tr><td><strong>Vencimento</strong></td><td>${formatarData(mensalidade.vencimento)}</td></tr>
 <tr><td><strong>Valor</strong></td><td>${valor}</td></tr>
 <tr><td><strong>Situação</strong></td><td>${statusEfetivo(mensalidade)}</td></tr>
@@ -823,11 +826,38 @@ export async function apiDemo(caminho, opcoes = {}, token = null) {
     estado.alunos.push(aluno);
     return clonar(aluno);
   }
+  m = rota.match(/^\/api\/alunos\/(\d+)$/);
+  if (m && metodo === 'PUT') {
+    exigirPapel(usuario, 'Admin');
+    const aluno = estado.alunos.find((a) => a.id === Number(m[1]));
+    if (!aluno) throw erro('Aluno não encontrado.');
+    if (!cpfValido(corpo.cpf)) throw erro('CPF inválido.');
+    const cpf = String(corpo.cpf).replace(/\D/g, '');
+    if (estado.alunos.some((a) => a.id !== aluno.id && a.cpf === cpf)) throw erro('Já existe aluno com este CPF.');
+    aluno.nome = corpo.nome; aluno.cpf = cpf;
+    aluno.email = String(corpo.email || '').toLowerCase();
+    aluno.telefone = corpo.telefone || ''; aluno.dataNascimento = corpo.dataNascimento;
+    return clonar(aluno);
+  }
 
   // Professores, cursos, turmas, disciplinas
   if (rota === '/api/professores' && metodo === 'GET') {
     exigirPapel(usuario, 'Admin');
     return clonar([...estado.professores].sort((a, b) => a.nome.localeCompare(b.nome)));
+  }
+  if (rota === '/api/professores' && metodo === 'POST') {
+    exigirPapel(usuario, 'Admin');
+    const email = String(corpo.email || '').toLowerCase();
+    if (!String(corpo.nome || '').trim() || !email) throw erro('Nome e e-mail do professor são obrigatórios.');
+    if (estado.professores.some((p) => p.email === email)) throw erro('Já existe professor com este e-mail.');
+    const professor = { id: proximoId('professores'), nome: corpo.nome, email };
+    estado.professores.push(professor);
+    // Como no backend: com senha, cria também o acesso do professor.
+    if (corpo.senha) {
+      if (String(corpo.senha).length < 8) throw erro('A senha deve ter ao menos 8 caracteres.');
+      estado.usuarios.push({ id: proximoId('usuarios'), nome: corpo.nome, email, senha: corpo.senha, papel: 'Professor', alunoId: null, professorId: professor.id, totpAtivado: false });
+    }
+    return clonar(professor);
   }
   if (rota === '/api/cursos' && metodo === 'GET') {
     exigirPapel(usuario, 'Admin', 'Professor');
@@ -841,6 +871,16 @@ export async function apiDemo(caminho, opcoes = {}, token = null) {
       cargaHoraria: Number(corpo.cargaHoraria) || 0, valorMensalidade: Number(corpo.valorMensalidade) || 0,
     };
     estado.cursos.push(curso);
+    return clonar(curso);
+  }
+  m = rota.match(/^\/api\/cursos\/(\d+)$/);
+  if (m && metodo === 'PUT') {
+    exigirPapel(usuario, 'Admin');
+    const curso = estado.cursos.find((c) => c.id === Number(m[1]));
+    if (!curso) throw erro('Curso não encontrado.');
+    curso.nome = corpo.nome; curso.descricao = corpo.descricao || '';
+    curso.cargaHoraria = Number(corpo.cargaHoraria) || 0;
+    curso.valorMensalidade = Number(corpo.valorMensalidade) || 0;
     return clonar(curso);
   }
   if (rota === '/api/turmas' && metodo === 'GET') {
@@ -941,10 +981,13 @@ export async function apiDemo(caminho, opcoes = {}, token = null) {
       .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
       .map((x) => {
         const matricula = estado.matriculas.find((y) => y.id === x.matriculaId);
+        const aluno = estado.alunos.find((a) => a.id === matricula?.alunoId);
         return {
-          id: x.id, alunoNome: nomeAluno(matricula?.alunoId), competenciaAno: x.competenciaAno,
-          competenciaMes: x.competenciaMes, valor: x.valor, vencimento: x.vencimento,
+          id: x.id, alunoId: matricula?.alunoId ?? null, alunoNome: nomeAluno(matricula?.alunoId),
+          telefoneResponsavel: aluno?.telefone || null,
+          competenciaAno: x.competenciaAno, competenciaMes: x.competenciaMes, valor: x.valor, vencimento: x.vencimento,
           diasAtraso: diffDiasIso(estado.hojeIso, x.vencimento),
+          ultimoLembreteEm: x.ultimoLembreteEm || null,
         };
       }));
   }
@@ -995,6 +1038,17 @@ export async function apiDemo(caminho, opcoes = {}, token = null) {
     if (mensalidade.status === 'Paga') throw erro('Mensalidade paga não pode ser cancelada.');
     mensalidade.status = 'Cancelada';
     return { id: mensalidade.id, status: mensalidade.status };
+  }
+  m = rota.match(/^\/api\/mensalidades\/(\d+)\/lembrete$/);
+  if (m && metodo === 'POST') {
+    exigirPapel(usuario, 'Admin');
+    const mensalidade = estado.mensalidades.find((x) => x.id === Number(m[1]));
+    if (!mensalidade) throw erro('Mensalidade não encontrada.');
+    if (mensalidade.status === 'Paga') throw erro('Esta mensalidade já está paga.');
+    if (mensalidade.status === 'Cancelada') throw erro('Mensalidade cancelada não recebe lembrete.');
+    mensalidade.ultimoLembreteEm = `${estado.hojeIso}T${new Date().toISOString().slice(11, 19)}Z`;
+    mensalidade.lembretes = (mensalidade.lembretes || 0) + 1;
+    return { id: mensalidade.id, canal: corpo.canal || 'WhatsApp', lembreteEm: mensalidade.ultimoLembreteEm, totalLembretes: mensalidade.lembretes };
   }
 
   // Notas e frequências
@@ -1194,7 +1248,15 @@ export async function apiDemo(caminho, opcoes = {}, token = null) {
       .map((x) => ({
         id: x.id, competenciaAno: x.competenciaAno, competenciaMes: x.competenciaMes,
         valor: x.valor, vencimento: x.vencimento, status: statusEfetivo(x), dataPagamento: x.dataPagamento,
+        formaPagamento: x.formaPagamento || null,
       })));
+  }
+  m = rota.match(/^\/api\/mensalidades\/(\d+)\/documento$/);
+  if (m && metodo === 'GET') {
+    exigirPapel(usuario, 'Admin');
+    const mensalidade = estado.mensalidades.find((x) => x.id === Number(m[1]));
+    if (!mensalidade) throw erro('Mensalidade não encontrada.');
+    return gerarBoletoHtml(mensalidade);
   }
   m = rota.match(/^\/api\/aluno\/mensalidades\/(\d+)\/boleto$/);
   if (m && metodo === 'GET') {
@@ -1208,6 +1270,20 @@ export async function apiDemo(caminho, opcoes = {}, token = null) {
     exigirPapel(usuario, 'Aluno');
     const aluno = estado.alunos.find((a) => a.id === usuario.alunoId);
     if (!aluno) throw erro('Aluno não encontrado.');
+    return clonar(aluno);
+  }
+  if (rota === '/api/aluno/perfil' && metodo === 'PUT') {
+    exigirPapel(usuario, 'Aluno');
+    const aluno = estado.alunos.find((a) => a.id === usuario.alunoId);
+    if (!aluno) throw erro('Aluno não encontrado.');
+    const email = String(corpo.email || '').trim().toLowerCase();
+    const telefone = String(corpo.telefone || '').replace(/\D/g, '');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw erro('Confira o e-mail: falta o @ ou o final (ex.: familia@email.com).');
+    if (telefone && telefone.length !== 10 && telefone.length !== 11) throw erro('Confira o telefone: DDD + número, com 10 ou 11 dígitos.');
+    if (estado.usuarios.some((u) => u.id !== usuario.id && u.email === email)) throw erro('Este e-mail já está em uso por outra conta.');
+    aluno.email = email;
+    aluno.telefone = telefone;
+    usuario.email = email;
     return clonar(aluno);
   }
 

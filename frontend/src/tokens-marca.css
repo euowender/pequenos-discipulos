@@ -1,0 +1,93 @@
+/* ============================================================
+   Pequenos Discípulos — Tokens de marca (Rodada 2, 11/12/2026)
+   Refinamento DENTRO da identidade original lilás/roxa suave:
+   mesma família de cor, contraste profissional (WCAG AA).
+   Fonte: docs/revisao-marketing-marca.md, seção "Rodada 2".
+   Uso: importar antes de styles.css ou substituir o :root dele.
+   ============================================================ */
+:root {
+  /* Base */
+  --fundo: #fdf8ef;            /* creme quente original, mantido */
+  --superficie: #ffffff;
+  --texto: #2b2438;            /* 14,06:1 sobre --fundo · 14,87:1 sobre branco */
+  --texto-secundario: #554a6b; /* 7,70:1 sobre --fundo · 8,15:1 sobre branco */
+
+  /* Primária lilás/roxa refinada (antes #7a5ea8: 4,40:1 sobre o suave) */
+  --primaria: #5b3f8f;         /* 8,23:1 sobre branco · 6,94:1 sobre --primaria-suave · 7,78:1 sobre --fundo */
+  --primaria-hover: #4a3275;   /* 10,48:1 sobre branco (branco sobre ele: 10,48:1) */
+  --primaria-ativa: #3d2961;   /* estado pressionado */
+  --primaria-suave: #efe9fa;   /* fundo de etiquetas, versículo, destaques */
+  --primaria-texto-sobre: #ffffff; /* branco sobre --primaria: 8,23:1 */
+
+  /* Acento sol (luz das ilustrações e das medalhas): preenchimento, nunca texto pequeno sozinho */
+  --sol: #f2c14e;              /* com --sol-texto-sobre: 8,50:1 */
+  --sol-texto-sobre: #3a2703;
+  --acento-texto: #7a5200;     /* texto âmbar sobre claro: 6,92:1 branco · 6,54:1 fundo */
+
+  /* Info / céu de gráfico (antes #a8d8f0: 1,53:1) */
+  --ceu: #2f6e96;              /* 5,54:1 sobre branco · 5,24:1 sobre --fundo */
+  --info: #2f6e96;
+
+  /* Bordas */
+  --borda: #d9cfee;            /* decorativa: cartões e divisores */
+  --borda-entrada: #8574ad;    /* campos e controles: 4,12:1 sobre branco (mín. 3:1 p/ limites essenciais) */
+
+  /* Foco visível (teclado) */
+  --foco: #5b3f8f;             /* 8,23:1 sobre branco; em fundo primário usar anel branco + sombra primária */
+  --foco-largura: 3px;
+
+  /* Links de texto */
+  --link: #5b3f8f;             /* 8,23:1 sobre branco; sempre com sublinhado */
+  --link-hover: #4a3275;
+
+  /* Estados */
+  --erro: #9e1b12;             /* 8,02:1 sobre branco · 7,01:1 sobre --erro-fundo */
+  --erro-fundo: #fdecea;
+  --sucesso-texto: #1e5c30;    /* 7,15:1 sobre --sucesso-fundo · 7,99:1 sobre branco */
+  --sucesso-fundo: #e7f6ec;
+  --sucesso-borda: #8fce9f;
+  --aviso-texto: #5c4400;      /* 8,66:1 sobre --aviso-fundo */
+  --aviso-fundo: #fff8e1;
+  --aviso-borda: #e6c200;
+  --desabilitado-texto: #554a6b; /* sobre --desabilitado-fundo: 7,04:1 (legível mesmo desabilitado) */
+  --desabilitado-fundo: #f0edf5;
+
+  /* Chips de status da mensalidade: cor + ícone + texto (nunca só cor).
+     Paga é AZUL, não verde: verde×vermelho confunde no daltonismo comum. */
+  --paga-texto: #144e82;       /* sobre --paga-fundo: 7,29:1 · ícone: ✓ em círculo */
+  --paga-fundo: #e1eef9;
+  --paga-borda: #9dbfdd;
+  --pendente-texto: #7a4e00;   /* sobre --pendente-fundo: 6,34:1 · ícone: relógio · texto: "A vencer · vence em X dias" */
+  --pendente-fundo: #fbf0d3;
+  --pendente-borda: #e3c87a;
+  --vencida-texto: #9e1b12;    /* sobre --vencida-fundo: 6,83:1 · ícone: triângulo · texto: "Vencida há X dias" + negrito */
+  --vencida-fundo: #fbe9e6;
+  --vencida-borda: #e8a09c;
+  --cancelada-texto: #554a6b;  /* sobre --cancelada-fundo: 7,04:1 · ícone: traço */
+  --cancelada-fundo: #f0edf5;
+  --cancelada-borda: #d9cfee;
+
+  /* Situação da média no boletim (linguagem de crescimento, média sempre visível) */
+  --situacao-bem-texto: #144e82;      /* "Indo muito bem" · 7,29:1 */
+  --situacao-bem-fundo: #e1eef9;
+  --situacao-crescendo-texto: #7a4e00; /* "Em crescimento" · 6,34:1 */
+  --situacao-crescendo-fundo: #fbf0d3;
+  --situacao-apoio-texto: #9e1b12;     /* "Precisa de apoio" · 6,83:1 */
+  --situacao-apoio-fundo: #fbe9e6;
+  --situacao-semnotas-texto: #554a6b;  /* "Sem notas ainda" · 7,04:1 */
+  --situacao-semnotas-fundo: #f0edf5;
+
+  /* Séries do gráfico de evolução (todas ≥ 4,5:1 sobre branco; diferenciar também por forma do marcador) */
+  --serie-1: #5b3f8f; /* círculo */
+  --serie-2: #2f6e96; /* quadrado */
+  --serie-3: #b45a1b; /* triângulo */
+  --serie-4: #3f7a4a; /* losango */
+  --serie-5: #a83a6b; /* cruz */
+  --serie-6: #4a5aa8; /* estrela */
+
+  /* Tipografia: títulos com voz editorial suave, interface redonda e legível.
+     Carregar com subset latino e font-display: swap; fallback do sistema sem quebra. */
+  --fonte-titulo: 'Fraunces', 'Lora', Georgia, serif;
+  --fonte-interface: 'Nunito Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fonte-versiculo: 'Fraunces', 'Lora', Georgia, serif;
+}

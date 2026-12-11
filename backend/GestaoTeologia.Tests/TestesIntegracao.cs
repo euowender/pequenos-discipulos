@@ -410,6 +410,17 @@ public class TestesIntegracaoExtras : IClassFixture<FabricaApi>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task DocumentoMensalidade_AdminAbreHtml()
+    {
+        var admin = await LoginCom2fa("admin@teologia.local", "admin123");
+        var lista = await Ok(HttpMethod.Get, "/api/mensalidades?tamanho=100", null, admin);
+        var id = lista.GetProperty("itens").EnumerateArray().First().GetProperty("id").GetInt32();
+        var (status, corpo) = await Enviar(HttpMethod.Get, $"/api/mensalidades/{id}/documento", null, admin);
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("Pequenos Discípulos", corpo);
+    }
+
+    [Fact]
     public async Task GerarMensalidades_MatriculaTrancada_400()
     {
         var admin = await LoginCom2fa("admin@teologia.local", "admin123");

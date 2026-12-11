@@ -96,16 +96,30 @@ public class FrequenciasController : BaseController
         var disciplina = await _db.Disciplinas.Include(d => d.Turma).FirstOrDefaultAsync(d => d.Id == req.DisciplinaId);
         if (disciplina is null) return BadRequest(new { erro = "Disciplina não encontrada." });
         if (PapelAtual == "Professor" && disciplina.Turma!.ProfessorId != ProfessorIdAtual) return Forbid();
+
+        // Só registra frequência de alunos com matrícula ativa na turma (mesma regra das notas).
+        var matriculados = (await _db.Matriculas
+            .Where(m => m.TurmaId == disciplina.TurmaId && m.Status == StatusMatricula.Ativa)
+            .Select(m => m.AlunoId).ToListAsync()).ToHashSet();
+
+        var registradas = 0;
+        var ignoradas = new List<object>();
         foreach (var item in req.Itens)
         {
+            if (!matriculados.Contains(item.AlunoId))
+            {
+                ignoradas.Add(new { alunoId = item.AlunoId, erro = "O aluno não está matriculado na turma desta disciplina." });
+                continue;
+            }
             var existente = await _db.Frequencias.FirstOrDefaultAsync(f => f.DisciplinaId == req.DisciplinaId && f.AlunoId == item.AlunoId && f.Data == req.Data);
             if (existente is null)
                 _db.Frequencias.Add(new Frequencia { DisciplinaId = req.DisciplinaId, AlunoId = item.AlunoId, Data = req.Data, Presente = item.Presente });
             else
                 existente.Presente = item.Presente;
+            registradas++;
         }
         await _db.SaveChangesAsync();
-        return Ok(new { registradas = req.Itens.Count });
+        return Ok(new { registradas, ignoradas });
     }
 
     /// Registros existentes de uma disciplina/data, para pré-preencher a chamada.
@@ -213,8 +227,46 @@ public class AlunoAreaController : BaseController
         {
             m.Id, m.CompetenciaAno, m.CompetenciaMes, m.Valor, m.Vencimento,
             Status = MensalidadeService.StatusEfetivo(m, hoje).ToString(),
+            DiasAtraso = m.Status == StatusMensalidade.Pendente && m.Vencimento < hoje ? hoje.DayNumber - m.Vencimento.DayNumber : 0,
+            DiasParaVencer = m.Status == StatusMensalidade.Pendente && m.Vencimento >= hoje ? m.Vencimento.DayNumber - hoje.DayNumber : (int?)null,
             m.DataPagamento,
+            FormaPagamento = m.FormaPagamento?.ToString(),
         }));
+    }
+
+    /// Resumo financeiro da família: o que está vencido, o que está em aberto e o próximo vencimento.
+    [HttpGet("mensalidades/resumo")]
+    public async Task<IActionResult> MensalidadesResumo()
+    {
+        var alunoId = AlunoIdAtual!.Value;
+        var hoje = DateOnly.FromDateTime(DateTime.UtcNow);
+        var lista = await _db.Mensalidades.Include(m => m.Matricula)
+            .Where(m => m.Matricula!.AlunoId == alunoId && m.Status != StatusMensalidade.Cancelada)
+            .ToListAsync();
+
+        var vencidas = lista.Where(m => MensalidadeService.StatusEfetivo(m, hoje) == StatusMensalidade.Vencida).ToList();
+        var abertas = lista.Where(m => MensalidadeService.StatusEfetivo(m, hoje) == StatusMensalidade.Pendente).ToList();
+        var proxima = abertas.OrderBy(m => m.Vencimento).FirstOrDefault();
+        var ultimaPaga = lista.Where(m => m.Status == StatusMensalidade.Paga && m.DataPagamento != null)
+            .OrderByDescending(m => m.DataPagamento).FirstOrDefault();
+
+        return Ok(new
+        {
+            totalVencido = vencidas.Sum(m => m.Valor),
+            quantidadeVencidas = vencidas.Count,
+            totalAberto = abertas.Sum(m => m.Valor) + vencidas.Sum(m => m.Valor),
+            proximaAVencer = proxima is null ? null : new
+            {
+                proxima.Id, proxima.Valor, proxima.Vencimento,
+                diasParaVencer = proxima.Vencimento.DayNumber - hoje.DayNumber,
+                competenciaAno = proxima.CompetenciaAno, competenciaMes = proxima.CompetenciaMes,
+            },
+            ultimaPaga = ultimaPaga is null ? null : new
+            {
+                ultimaPaga.Id, ultimaPaga.Valor, ultimaPaga.DataPagamento,
+                competenciaAno = ultimaPaga.CompetenciaAno, competenciaMes = ultimaPaga.CompetenciaMes,
+            },
+        });
     }
 
     [HttpGet("mensalidades/{id}/boleto")]
@@ -232,5 +284,32 @@ public class AlunoAreaController : BaseController
     {
         var aluno = await _db.Alunos.FindAsync(AlunoIdAtual!.Value);
         return aluno is null ? NotFound() : Ok(aluno);
+    }
+
+    /// A família atualiza o próprio contato (e-mail de acesso e telefone/WhatsApp).
+    /// Nome, CPF e nascimento continuam só pela secretaria.
+    [HttpPut("perfil")]
+    public async Task<IActionResult> AtualizarPerfil(AtualizarPerfilAlunoRequest req)
+    {
+        var aluno = await _db.Alunos.FindAsync(AlunoIdAtual!.Value);
+        if (aluno is null) return NotFound(new { erro = "Aluno não encontrado." });
+
+        var email = req.Email.Trim().ToLowerInvariant();
+        var telefone = new string((req.Telefone ?? "").Where(char.IsDigit).ToArray());
+        if (telefone.Length is not (0 or 10 or 11))
+            return BadRequest(new { erro = "Confira o telefone: DDD + número, com 10 ou 11 dígitos." });
+
+        var usuario = await _db.Usuarios.FirstOrDefaultAsync(u => u.AlunoId == aluno.Id);
+        if (usuario is not null && usuario.Email != email &&
+            await _db.Usuarios.AnyAsync(u => u.Email == email && u.Id != usuario.Id))
+            return Conflict(new { erro = "Este e-mail já está em uso por outra conta." });
+        if (await _db.Alunos.AnyAsync(a => a.Email == email && a.Id != aluno.Id))
+            return Conflict(new { erro = "Este e-mail já está em uso por outra conta." });
+
+        aluno.Email = email;
+        aluno.Telefone = telefone;
+        if (usuario is not null) usuario.Email = email;
+        await _db.SaveChangesAsync();
+        return Ok(aluno);
     }
 }

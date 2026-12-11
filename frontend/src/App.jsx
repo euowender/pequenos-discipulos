@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext.jsx';
+import { api } from './api.js';
 import Login from './paginas/Login.jsx';
 import Cadastro from './paginas/Cadastro.jsx';
 import { Configurar2fa, Verificar2fa } from './paginas/DoisFatores.jsx';
@@ -11,19 +12,37 @@ import InicioAluno from './paginas/InicioAluno.jsx';
 import { MuralAluno, CalendarioAluno, MateriaisAluno } from './paginas/Familia.jsx';
 import { TurmasProfessor as NotasProfessor } from './paginas/Professor.jsx';
 import { MARCA } from './marca.js';
+import { destinoPorPapel, rotuloPapel } from './util.js';
 import { BannerDemo } from './paginas/compartilhados.jsx';
 
 function Layout({ children, links }) {
   const { usuario, sair } = useAuth();
+  const [vencidas, setVencidas] = useState(0);
+  useEffect(() => {
+    if (usuario?.papel !== 'Admin') return;
+    api('/api/dashboard').then((d) => setVencidas(d.mensalidadesVencidas || 0)).catch(() => {});
+  }, [usuario]);
+  const papel = rotuloPapel(usuario?.papel);
   return (
     <div className="layout">
       <header>
-        <strong>{MARCA}</strong>
-        <span>{usuario?.nome} ({usuario?.papel})</span>
-        <button onClick={sair}>Sair</button>
+        <div className="marca-topo">
+          <strong>{MARCA}</strong>
+          <small>Curso de Teologia para Crianças</small>
+        </div>
+        <div className="quem-topo">
+          <span>{usuario?.nome}</span>
+          {papel && <span className="papel-chip">{papel}</span>}
+          <button onClick={sair}>Sair</button>
+        </div>
       </header>
       <nav aria-label="Navegação principal">
-        {links.map((l) => <NavLink key={l.to} to={l.to} end={!!l.end}>{l.rotulo}</NavLink>)}
+        {links.map((l) => (
+          <NavLink key={l.to} to={l.to} end={!!l.end}>
+            {l.rotulo}
+            {l.to === '/admin/financeiro' && vencidas > 0 && <span className="badge-nav" aria-hidden="true">{vencidas}</span>}
+          </NavLink>
+        ))}
       </nav>
       <main>
         <BannerDemo />
@@ -37,7 +56,7 @@ function Protegida({ papel, children, links }) {
   const { usuario, carregando } = useAuth();
   if (carregando) return <p>Carregando…</p>;
   if (!usuario) return <Navigate to="/login" replace />;
-  if (usuario.papel !== papel) return <Navigate to="/login" replace />;
+  if (usuario.papel !== papel) return <Navigate to={destinoPorPapel(usuario.papel)} replace />;
   return <Layout links={links}>{children}</Layout>;
 }
 
@@ -59,6 +78,19 @@ const linksAluno = [
   { to: '/aluno/materiais', rotulo: 'Materiais' }, { to: '/aluno/mensalidades', rotulo: 'Mensalidades' },
   { to: '/aluno/perfil', rotulo: 'Dados da criança' },
 ];
+
+function PaginaNaoEncontrada() {
+  const { usuario } = useAuth();
+  return (
+    <main className="centro pagina-suave">
+      <div className="cartao">
+        <h1>Página não encontrada</h1>
+        <p>Este endereço não existe no Pequenos Discípulos. Confira o link ou volte para a tela inicial.</p>
+        <p><NavLink className="botao-link primario" to={usuario ? destinoPorPapel(usuario.papel) : '/login'}>Ir para a tela inicial</NavLink></p>
+      </div>
+    </main>
+  );
+}
 
 export default function App() {
   return (
@@ -88,6 +120,7 @@ export default function App() {
         <Route path="/aluno/materiais" element={<Protegida papel="Aluno" links={linksAluno}><MateriaisAluno /></Protegida>} />
         <Route path="/aluno/mensalidades" element={<Protegida papel="Aluno" links={linksAluno}><MensalidadesAluno /></Protegida>} />
         <Route path="/aluno/perfil" element={<Protegida papel="Aluno" links={linksAluno}><PerfilAluno /></Protegida>} />
+        <Route path="*" element={<PaginaNaoEncontrada />} />
       </Routes>
     </AuthProvider>
   );

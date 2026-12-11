@@ -46,17 +46,27 @@ public static class BoletoDocumento
         var valor = m.Valor.ToString("C", new System.Globalization.CultureInfo("pt-BR"));
         var venc = m.Vencimento.ToString("dd/MM/yyyy");
         var competencia = $"{m.CompetenciaMes:D2}/{m.CompetenciaAno}";
+        var hoje = DateOnly.FromDateTime(DateTime.UtcNow);
+        var statusEfetivo = MensalidadeService.StatusEfetivo(m, hoje);
+        var situacao = statusEfetivo switch
+        {
+            StatusMensalidade.Paga => $"Paga em {m.DataPagamento:dd/MM/yyyy}",
+            StatusMensalidade.Vencida => $"Vencida há {hoje.DayNumber - m.Vencimento.DayNumber} dia(s)",
+            StatusMensalidade.Cancelada => "Cancelada",
+            _ => "A vencer",
+        };
+        static string E(string? texto) => System.Net.WebUtility.HtmlEncode(texto ?? "");
         return $@"<!DOCTYPE html><html lang=""pt-BR""><head><meta charset=""utf-8""><title>Documento de cobrança — mensalidade {competencia}</title>
 <style>body{{font-family:Arial,sans-serif;margin:40px;color:#111}}.caixa{{border:2px solid #111;padding:24px;max-width:640px;margin:auto}}h1{{font-size:20px}}table{{width:100%;border-collapse:collapse}}td{{padding:8px;border-bottom:1px solid #ccc}}.aviso{{background:#fff3cd;border:1px solid #e6c200;padding:12px;margin-top:16px;font-size:13px}}@media print{{button{{display:none}}}}</style></head>
 <body><div class=""caixa""><h1>Pequenos Discípulos — Documento de cobrança</h1>
 <table>
-<tr><td><strong>Aluno</strong></td><td>{aluno?.Nome}</td></tr>
-<tr><td><strong>CPF</strong></td><td>{aluno?.Cpf}</td></tr>
-<tr><td><strong>Curso</strong></td><td>{curso?.Nome}</td></tr>
+<tr><td><strong>Aluno</strong></td><td>{E(aluno?.Nome)}</td></tr>
+<tr><td><strong>CPF</strong></td><td>{E(aluno?.Cpf)}</td></tr>
+<tr><td><strong>Curso</strong></td><td>{E(curso?.Nome)}</td></tr>
 <tr><td><strong>Competência</strong></td><td>{competencia}</td></tr>
 <tr><td><strong>Vencimento</strong></td><td>{venc}</td></tr>
 <tr><td><strong>Valor</strong></td><td>{valor}</td></tr>
-<tr><td><strong>Situação</strong></td><td>{m.Status}</td></tr>
+<tr><td><strong>Situação</strong></td><td>{situacao}</td></tr>
 </table>
 <div class=""aviso""><strong>Aviso:</strong> este é um documento interno de cobrança, sem integração bancária. Para pagar, procure a secretaria do curso (Pix, transferência ou dinheiro). Guarde o comprovante.</div>
 <p><button onclick=""window.print()"">Imprimir</button></p>

@@ -20,6 +20,8 @@ builder.Services.AddScoped<JwtService>();
 builder.Services.AddScoped<TotpService>();
 builder.Services.AddScoped<CriptografiaService>();
 builder.Services.AddSingleton<Desafio2faRateLimit>();
+builder.Services.AddSingleton<LoginRateLimit>();
+builder.Services.AddScoped<Recuperacao2faService>();
 builder.Services.AddScoped<IPagamentoService, PagamentoManualService>();
 builder.Services.AddScoped<MensalidadeService>();
 builder.Services.AddSingleton<DevocionalService>();

@@ -20,6 +20,8 @@ public class AppDbContext : DbContext
     public DbSet<Aviso> Avisos => Set<Aviso>();
     public DbSet<Evento> Eventos => Set<Evento>();
     public DbSet<Material> Materiais => Set<Material>();
+    public DbSet<CodigoRecuperacao2fa> CodigosRecuperacao2fa => Set<CodigoRecuperacao2fa>();
+    public DbSet<LembreteCobranca> LembretesCobranca => Set<LembreteCobranca>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -28,6 +30,10 @@ public class AppDbContext : DbContext
         b.Entity<Matricula>().HasIndex(m => new { m.AlunoId, m.TurmaId });
         b.Entity<Mensalidade>().HasIndex(m => new { m.MatriculaId, m.CompetenciaAno, m.CompetenciaMes }).IsUnique();
         b.Entity<Frequencia>().HasIndex(f => new { f.DisciplinaId, f.AlunoId, f.Data }).IsUnique();
+        b.Entity<CodigoRecuperacao2fa>().HasIndex(c => new { c.UsuarioId, c.Hash });
+        b.Entity<CodigoRecuperacao2fa>().HasOne(c => c.Usuario).WithMany().HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<LembreteCobranca>().HasIndex(l => new { l.MensalidadeId, l.RegistradoEm });
+        b.Entity<LembreteCobranca>().HasOne(l => l.Mensalidade).WithMany().HasForeignKey(l => l.MensalidadeId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<Curso>().Property(c => c.ValorMensalidade).HasPrecision(10, 2);
         b.Entity<Nota>().Property(n => n.Valor).HasPrecision(4, 2);
         b.Entity<Mensalidade>().Property(m => m.Valor).HasPrecision(10, 2);
