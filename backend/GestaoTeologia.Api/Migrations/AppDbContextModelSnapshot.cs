@@ -556,6 +556,9 @@ namespace GestaoTeologia.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("TokenVersao")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("TotpAtivado")
                         .HasColumnType("boolean");
 

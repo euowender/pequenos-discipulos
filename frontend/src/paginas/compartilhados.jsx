@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { formatarData, formatarDataHora, percentualProgresso, rotuloStatusMensalidade, rotuloTipoEvento, rotuloTipoMaterial, rotuloPapel, urlPublica } from '../util.js';
 import { modoDemoAtivo, TEXTO_BANNER_DEMO } from '../demo/modoDemo.js';
-import { assinarEsperaServidor } from '../api.js';
+import { assinarEsperaServidor, post, salvarToken } from '../api.js';
 
 // Aviso enquanto o servidor gratuito acorda (primeira entrada do dia): a
 // chamada está sendo repetida sozinha, sem a pessoa precisar tocar de novo.
@@ -170,5 +170,50 @@ export function Medalha({ conquista }) {
         )}
       {conquista.detalhe && <p className="medalha-detalhe">{conquista.detalhe}</p>}
     </article>
+  );
+}
+
+
+/// Trocar a própria senha (secretaria, professor e família). O servidor
+/// exige a senha atual e invalida as outras sessões ao trocar.
+export function FormularioTrocarSenha() {
+  const [form, setForm] = useState({ senhaAtual: '', novaSenha: '', confirmar: '' });
+  const [erro, setErro] = useState('');
+  const [msg, setMsg] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  async function salvar(e) {
+    e.preventDefault(); setErro(''); setMsg('');
+    if (form.novaSenha.length < 8) { setErro('A nova senha deve ter ao menos 8 caracteres.'); return; }
+    if (form.novaSenha !== form.confirmar) { setErro('A confirmação não é igual à nova senha. Confira e tente de novo.'); return; }
+    setSalvando(true);
+    try {
+      const r = await post('/api/auth/trocar-senha', { senhaAtual: form.senhaAtual, novaSenha: form.novaSenha });
+      if (r.token) salvarToken(r.token);
+      setForm({ senhaAtual: '', novaSenha: '', confirmar: '' });
+      setMsg('Senha trocada. Outras sessões abertas com a senha antiga foram encerradas.');
+    } catch (err) { setErro(err.message); } finally { setSalvando(false); }
+  }
+
+  return (
+    <form onSubmit={salvar} className="bloco-professor" noValidate>
+      <h3>Minha conta — trocar senha</h3>
+      <p>Use uma senha que só você sabe. Ao trocar, outras sessões abertas com a senha antiga param de valer.</p>
+      {msg && <p role="status" className="sucesso">{msg}</p>}
+      {erro && <p role="alert" className="erro">{erro}</p>}
+      <label htmlFor="troca-senha-atual">Senha atual
+        <input id="troca-senha-atual" type="password" autoComplete="current-password" value={form.senhaAtual}
+          onChange={(e) => setForm({ ...form, senhaAtual: e.target.value })} required />
+      </label>
+      <label htmlFor="troca-senha-nova">Nova senha (ao menos 8 caracteres)
+        <input id="troca-senha-nova" type="password" autoComplete="new-password" value={form.novaSenha}
+          onChange={(e) => setForm({ ...form, novaSenha: e.target.value })} required />
+      </label>
+      <label htmlFor="troca-senha-confirmar">Repita a nova senha
+        <input id="troca-senha-confirmar" type="password" autoComplete="new-password" value={form.confirmar}
+          onChange={(e) => setForm({ ...form, confirmar: e.target.value })} required />
+      </label>
+      <button className="primario" type="submit" disabled={salvando}>{salvando ? 'Trocando…' : 'Trocar senha'}</button>
+    </form>
   );
 }

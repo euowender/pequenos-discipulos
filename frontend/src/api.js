@@ -1,5 +1,3 @@
-import { modoDemoAtivo } from './demo/modoDemo.js';
-import { apiDemo, gerarCsvDemo } from './demo/demoApi.js';
 
 const TOKEN_KEY = 'gt_token';
 
@@ -84,8 +82,13 @@ async function fetchComEspera(caminho, opcoesFetch, opcoes) {
 
 export async function api(caminho, opcoes = {}) {
   // Modo demo (GitHub Pages): responde a partir dos dados fictícios em
-  // memória, sem nenhuma chamada de rede. Sem VITE_DEMO_MODE, vale a API real.
-  if (modoDemoAtivo()) return apiDemo(caminho, opcoes, lerToken());
+  // memória, sem nenhuma chamada de rede. A condição usa a variável de
+  // build diretamente para o bundler eliminar o módulo demo (com as
+  // contas públicas) do build de produção.
+  if (import.meta.env?.VITE_DEMO_MODE === '1' || import.meta.env?.VITE_DEMO_MODE === 'true') {
+    const { apiDemo } = await import('./demo/demoApi.js');
+    return apiDemo(caminho, opcoes, lerToken());
+  }
   const headers = { 'Content-Type': 'application/json', ...(opcoes.headers || {}) };
   const token = lerToken();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -138,7 +141,8 @@ function dispararDownload(blob, nome) {
 // Baixa um CSV protegido (com Authorization) e dispara o download no navegador.
 // No modo demo, o CSV é gerado no navegador a partir dos dados fictícios.
 export async function baixarCsv(caminho, nomePadrao = 'exportacao.csv') {
-  if (modoDemoAtivo()) {
+  if (import.meta.env?.VITE_DEMO_MODE === '1' || import.meta.env?.VITE_DEMO_MODE === 'true') {
+    const { gerarCsvDemo } = await import('./demo/demoApi.js');
     const { nome, conteudo } = gerarCsvDemo(caminho, lerToken());
     return dispararDownload(new Blob([conteudo], { type: 'text/csv;charset=utf-8' }), nome || nomePadrao);
   }

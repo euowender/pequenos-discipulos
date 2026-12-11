@@ -20,28 +20,44 @@ public class AuthController : ControllerBase
     private readonly LoginRateLimit _loginRateLimit;
     private readonly Recuperacao2faService _recuperacao;
     private readonly AuditoriaAcessoService _auditoria;
+    private readonly LimiteRegistroPorIp _limiteRegistro;
 
-    public AuthController(AppDbContext db, JwtService jwt, TotpService totp, CriptografiaService cripto, Desafio2faRateLimit rateLimit, LoginRateLimit loginRateLimit, Recuperacao2faService recuperacao, AuditoriaAcessoService auditoria)
-    { _db = db; _jwt = jwt; _totp = totp; _cripto = cripto; _rateLimit = rateLimit; _loginRateLimit = loginRateLimit; _recuperacao = recuperacao; _auditoria = auditoria; }
+    public AuthController(AppDbContext db, JwtService jwt, TotpService totp, CriptografiaService cripto, Desafio2faRateLimit rateLimit, LoginRateLimit loginRateLimit, Recuperacao2faService recuperacao, AuditoriaAcessoService auditoria, LimiteRegistroPorIp limiteRegistro)
+    { _db = db; _jwt = jwt; _totp = totp; _cripto = cripto; _rateLimit = rateLimit; _loginRateLimit = loginRateLimit; _recuperacao = recuperacao; _auditoria = auditoria; _limiteRegistro = limiteRegistro; }
 
     private const string Erro2faSomenteAdmin = "A verificação em duas etapas é apenas para contas da secretaria.";
+
+    /// Hash fictício para gastar o mesmo tempo de BCrypt quando o e-mail
+    /// não existe: sem isso, a resposta rápida denuncia que a conta não
+    /// existe (enumeração de usuários pelo tempo de resposta).
+    private static readonly string HashFicticio = BCrypt.Net.BCrypt.HashPassword("senha-ficticia-apenas-para-tempo-de-resposta");
+
+    private string IpAtual => AuditoriaAcessoService.ExtrairIp(
+        Request.Headers["X-Forwarded-For"].ToString(),
+        Request.HttpContext.Connection.RemoteIpAddress?.ToString());
 
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginRequest req)
     {
         var email = req.Email.ToLowerInvariant();
-        if (_loginRateLimit.Bloqueado(email))
+        var ip = IpAtual;
+        if (_loginRateLimit.Bloqueado(email) || _loginRateLimit.BloqueadoIp(ip))
             return StatusCode(429, new { erro = "Muitas tentativas de entrada. Aguarde alguns minutos e tente novamente." });
 
         var usuario = await _db.Usuarios.FirstOrDefaultAsync(u => u.Email == email);
-        if (usuario is null || !BCrypt.Net.BCrypt.Verify(req.Senha, usuario.SenhaHash))
+        var senhaConfere = usuario is not null
+            ? BCrypt.Net.BCrypt.Verify(req.Senha, usuario.SenhaHash)
+            : BCrypt.Net.BCrypt.Verify(req.Senha, HashFicticio) && false;
+        if (usuario is null || !senhaConfere)
         {
             await _auditoria.RegistrarAsync(Request, email, usuario?.Papel.ToString() ?? "", "login_falha", false, usuario?.Id);
-            if (_loginRateLimit.RegistrarFalha(email))
+            var bloqueou = _loginRateLimit.RegistrarFalha(email) | _loginRateLimit.RegistrarFalhaIp(ip);
+            if (bloqueou)
                 return StatusCode(429, new { erro = "Muitas tentativas de entrada. Aguarde alguns minutos e tente novamente." });
             return Unauthorized(new { erro = "E-mail ou senha inválidos." });
         }
         _loginRateLimit.Limpar(email);
+        _loginRateLimit.LimparIp(ip);
 
         // 2FA é apenas para a secretaria (Admin). Professor e Aluno entram direto.
         if (usuario.Papel != Papel.Admin)
@@ -59,14 +75,23 @@ public class AuthController : ControllerBase
     [HttpPost("registro-aluno")]
     public async Task<IActionResult> RegistroAluno(RegistroAlunoRequest req)
     {
+        // Cadastro público com teto por IP: sem isso, qualquer pessoa cria
+        // contas em massa e usa o cadastro como oráculo de CPF/e-mail.
+        if (_limiteRegistro.Bloqueado(IpAtual) || _limiteRegistro.Registrar(IpAtual))
+            return StatusCode(429, new { erro = "Muitos cadastros seguidos. Aguarde um pouco e tente novamente, ou fale com a secretaria." });
+
         if (!CpfValidator.Valido(req.Cpf))
             return BadRequest(new { erro = "CPF inválido." });
         var cpf = CpfValidator.SomenteDigitos(req.Cpf);
         var email = req.Email.ToLowerInvariant();
-        if (await _db.Usuarios.AnyAsync(u => u.Email == email))
-            return Conflict(new { erro = "Já existe uma conta com este e-mail." });
-        if (await _db.Alunos.AnyAsync(a => a.Cpf == cpf))
-            return Conflict(new { erro = "Já existe um aluno com este CPF." });
+        // Mensagem única para e-mail ou CPF já usados: dizer qual dos dois
+        // existe transforma o cadastro em consulta pública de "esta criança
+        // estuda aqui?" pelo CPF.
+        if (await _db.Usuarios.AnyAsync(u => u.Email == email) || await _db.Alunos.AnyAsync(a => a.Cpf == cpf))
+        {
+            await _auditoria.RegistrarAsync(Request, email, "Aluno", "registro_falha", false);
+            return Conflict(new { erro = "Não foi possível concluir o cadastro com esses dados. Confira as informações ou fale com a secretaria." });
+        }
 
         var aluno = new Aluno { Nome = req.Nome, Cpf = cpf, Email = email, Telefone = req.Telefone, DataNascimento = req.DataNascimento };
         _db.Alunos.Add(aluno);
@@ -101,8 +126,9 @@ public class AuthController : ControllerBase
     {
         var validado = _jwt.ValidarDesafio(req.DesafioToken);
         if (validado is null) return Unauthorized(new { erro = "Desafio expirado ou inválido. Faça login novamente." });
-        var (usuarioId, jti) = validado.Value;
-        if (_rateLimit.Bloqueado(jti)) return StatusCode(429, new { erro = "Muitas tentativas. Faça login novamente." });
+        var (usuarioId, _) = validado.Value;
+        var chaveLimite = usuarioId.ToString();
+        if (_rateLimit.Bloqueado(chaveLimite)) return StatusCode(429, new { erro = "Muitas tentativas. Aguarde alguns minutos e tente novamente." });
         var usuario = await _db.Usuarios.FindAsync(usuarioId);
         if (usuario is not null && usuario.Papel != Papel.Admin) return StatusCode(403, new { erro = Erro2faSomenteAdmin });
         if (usuario is null || usuario.TotpSecretCriptografado is null)
@@ -113,12 +139,12 @@ public class AuthController : ControllerBase
         if (!_totp.Validar(segredo, req.Codigo, DateTimeOffset.UtcNow))
         {
             await _auditoria.RegistrarAsync(Request, usuario.Email, usuario.Papel.ToString(), "2fa_falha", false, usuario.Id);
-            if (_rateLimit.RegistrarErro(jti)) return StatusCode(429, new { erro = "Muitas tentativas. Faça login novamente." });
+            if (_rateLimit.RegistrarErro(chaveLimite)) return StatusCode(429, new { erro = "Muitas tentativas. Aguarde alguns minutos e tente novamente." });
             return Unauthorized(new { erro = "Código inválido." });
         }
         usuario.TotpAtivado = true;
         await _db.SaveChangesAsync();
-        _rateLimit.Limpar(jti);
+        _rateLimit.Limpar(chaveLimite);
         await _auditoria.RegistrarAsync(Request, usuario.Email, usuario.Papel.ToString(), "2fa_ativar", true, usuario.Id);
         // Códigos de recuperação: mostrados uma única vez, para o caso de perder o autenticador.
         var codigosRecuperacao = await _recuperacao.GerarNovosAsync(usuario.Id);
@@ -131,8 +157,9 @@ public class AuthController : ControllerBase
     {
         var validado = _jwt.ValidarDesafio(req.DesafioToken);
         if (validado is null) return Unauthorized(new { erro = "Desafio expirado ou inválido. Faça login novamente." });
-        var (usuarioId, jti) = validado.Value;
-        if (_rateLimit.Bloqueado(jti)) return StatusCode(429, new { erro = "Muitas tentativas. Faça login novamente." });
+        var (usuarioId, _) = validado.Value;
+        var chaveLimite = usuarioId.ToString();
+        if (_rateLimit.Bloqueado(chaveLimite)) return StatusCode(429, new { erro = "Muitas tentativas. Aguarde alguns minutos e tente novamente." });
         var usuario = await _db.Usuarios.FindAsync(usuarioId);
         if (usuario is not null && usuario.Papel != Papel.Admin) return StatusCode(403, new { erro = Erro2faSomenteAdmin });
         if (usuario is null || !usuario.TotpAtivado || usuario.TotpSecretCriptografado is null)
@@ -142,10 +169,10 @@ public class AuthController : ControllerBase
         if (!_totp.Validar(segredo, req.Codigo, DateTimeOffset.UtcNow))
         {
             await _auditoria.RegistrarAsync(Request, usuario.Email, usuario.Papel.ToString(), "2fa_falha", false, usuario.Id);
-            if (_rateLimit.RegistrarErro(jti)) return StatusCode(429, new { erro = "Muitas tentativas. Faça login novamente." });
+            if (_rateLimit.RegistrarErro(chaveLimite)) return StatusCode(429, new { erro = "Muitas tentativas. Aguarde alguns minutos e tente novamente." });
             return Unauthorized(new { erro = "Código inválido." });
         }
-        _rateLimit.Limpar(jti);
+        _rateLimit.Limpar(chaveLimite);
         await _auditoria.RegistrarAsync(Request, usuario.Email, usuario.Papel.ToString(), "2fa_verificar", true, usuario.Id);
         return Ok(new { token = _jwt.GerarTokenAcesso(usuario), nome = usuario.Nome, papel = usuario.Papel.ToString() });
     }
@@ -156,8 +183,9 @@ public class AuthController : ControllerBase
     {
         var validado = _jwt.ValidarDesafio(req.DesafioToken);
         if (validado is null) return Unauthorized(new { erro = "Desafio expirado ou inválido. Faça login novamente." });
-        var (usuarioId, jti) = validado.Value;
-        if (_rateLimit.Bloqueado(jti)) return StatusCode(429, new { erro = "Muitas tentativas. Faça login novamente." });
+        var (usuarioId, _) = validado.Value;
+        var chaveLimite = usuarioId.ToString();
+        if (_rateLimit.Bloqueado(chaveLimite)) return StatusCode(429, new { erro = "Muitas tentativas. Aguarde alguns minutos e tente novamente." });
         var usuario = await _db.Usuarios.FindAsync(usuarioId);
         if (usuario is not null && usuario.Papel != Papel.Admin) return StatusCode(403, new { erro = Erro2faSomenteAdmin });
         if (usuario is null || !usuario.TotpAtivado)
@@ -166,10 +194,10 @@ public class AuthController : ControllerBase
         if (!await _recuperacao.ConsumirAsync(usuario.Id, req.CodigoRecuperacao))
         {
             await _auditoria.RegistrarAsync(Request, usuario.Email, usuario.Papel.ToString(), "2fa_falha", false, usuario.Id);
-            if (_rateLimit.RegistrarErro(jti)) return StatusCode(429, new { erro = "Muitas tentativas. Faça login novamente." });
+            if (_rateLimit.RegistrarErro(chaveLimite)) return StatusCode(429, new { erro = "Muitas tentativas. Aguarde alguns minutos e tente novamente." });
             return Unauthorized(new { erro = "Código de recuperação inválido ou já utilizado." });
         }
-        _rateLimit.Limpar(jti);
+        _rateLimit.Limpar(chaveLimite);
         await _auditoria.RegistrarAsync(Request, usuario.Email, usuario.Papel.ToString(), "2fa_recuperar", true, usuario.Id);
         return Ok(new
         {
@@ -203,6 +231,44 @@ public class AuthController : ControllerBase
             return Unauthorized(new { erro = "Código inválido." });
         var codigosRecuperacao = await _recuperacao.GerarNovosAsync(usuario.Id);
         return Ok(new { codigosRecuperacao });
+    }
+
+    /// Troca a própria senha confirmando a atual. Sobe a versão do token:
+    /// sessões abertas com a senha antiga param de valer na hora.
+    [Authorize]
+    [HttpPost("trocar-senha")]
+    public async Task<IActionResult> TrocarSenha(TrocarSenhaRequest req)
+    {
+        var id = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")!.Value);
+        var usuario = await _db.Usuarios.FindAsync(id);
+        if (usuario is null) return NotFound(new { erro = "Usuário não encontrado." });
+        if (!BCrypt.Net.BCrypt.Verify(req.SenhaAtual, usuario.SenhaHash))
+        {
+            await _auditoria.RegistrarAsync(Request, usuario.Email, usuario.Papel.ToString(), "trocar_senha_falha", false, usuario.Id);
+            return Unauthorized(new { erro = "A senha atual não confere." });
+        }
+        if (BCrypt.Net.BCrypt.Verify(req.NovaSenha, usuario.SenhaHash))
+            return BadRequest(new { erro = "A nova senha precisa ser diferente da atual." });
+        usuario.SenhaHash = BCrypt.Net.BCrypt.HashPassword(req.NovaSenha);
+        usuario.TokenVersao++;
+        await _db.SaveChangesAsync();
+        await _auditoria.RegistrarAsync(Request, usuario.Email, usuario.Papel.ToString(), "trocar_senha", true, usuario.Id);
+        return Ok(new { token = _jwt.GerarTokenAcesso(usuario), nome = usuario.Nome, papel = usuario.Papel.ToString() });
+    }
+
+    /// Sair de verdade: invalida os tokens já emitidos para esta conta
+    /// (a versão sobe), em vez de só apagar o token do navegador.
+    [Authorize]
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout()
+    {
+        var id = int.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")!.Value);
+        var usuario = await _db.Usuarios.FindAsync(id);
+        if (usuario is null) return NotFound(new { erro = "Usuário não encontrado." });
+        usuario.TokenVersao++;
+        await _db.SaveChangesAsync();
+        await _auditoria.RegistrarAsync(Request, usuario.Email, usuario.Papel.ToString(), "logout", true, usuario.Id);
+        return Ok(new { ok = true });
     }
 
     [Authorize]

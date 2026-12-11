@@ -9,6 +9,13 @@ public static class CsvService
     public static string Escapar(string? campo)
     {
         var valor = campo ?? "";
+        // Anti-injeção de fórmula: célula que começa com =, +, -, @, tab ou
+        // CR é executada como fórmula pelo Excel. Um nome de aluno como
+        // "=2+5" viraria cálculo (ou pior) na planilha da secretaria.
+        // Prefixar com apóstrofo força o Excel a tratar como texto.
+        var inicio = valor.TrimStart();
+        if (inicio.Length > 0 && (inicio[0] is '=' or '+' or '-' or '@' or '\t' or '\r'))
+            valor = "'" + valor;
         if (valor.Contains(';') || valor.Contains('"') || valor.Contains('\n') || valor.Contains('\r'))
             return "\"" + valor.Replace("\"", "\"\"") + "\"";
         return valor;

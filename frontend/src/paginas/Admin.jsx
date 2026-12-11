@@ -7,7 +7,7 @@ import {
   rotuloFormaPagamento, rotuloMes, rotuloStatusMatricula, rotuloTipoEvento, rotuloTipoMaterial,
   textoLembreteCobranca, validarAlunoForm,
 } from '../util.js';
-import { CartaoAviso, EstadoCarregando, EstadoErro, EstadoVazio, SeloStatusMensalidade, TabelaRolavel } from './compartilhados.jsx';
+import { CartaoAviso, EstadoCarregando, EstadoErro, EstadoVazio, SeloStatusMensalidade, TabelaRolavel, FormularioTrocarSenha } from './compartilhados.jsx';
 
 const TIPOS_EVENTO = ['AulaEspecial', 'Apresentacao', 'Cultinho', 'ReuniaoPais', 'Outro'];
 const TIPOS_MATERIAL = ['Pdf', 'Link', 'Video', 'Outro'];
@@ -189,6 +189,7 @@ export function DashboardAdmin() {
     <section className="pagina-suave">
       <h2 className="titulo-pagina">Resumo</h2>
       <p className="sub-pagina">O que precisa de atenção aparece primeiro. Depois vêm os números do mês.</p>
+      <FormularioTrocarSenha />
 
       <div className="cartao cartao-atencao-vencidas">
         <div className="atencao-topo">

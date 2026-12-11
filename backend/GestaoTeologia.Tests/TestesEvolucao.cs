@@ -285,12 +285,13 @@ public class MigrationsTests
             await using var db = CriarContexto(arquivo);
             await BancoSetup.InicializarAsync(db);
             var aplicadas = (await db.Database.GetAppliedMigrationsAsync()).ToList();
-            Assert.Equal(5, aplicadas.Count);
+            Assert.Equal(6, aplicadas.Count);
             Assert.EndsWith("_Inicial", aplicadas[0]);
             Assert.EndsWith("_AvisosEventosMateriais", aplicadas[1]);
             Assert.EndsWith("_CodigosRecuperacao2fa", aplicadas[2]);
             Assert.EndsWith("_LembretesCobranca", aplicadas[3]);
             Assert.EndsWith("_AuditoriaAcessos", aplicadas[4]);
+            Assert.EndsWith("_VersaoTokenUsuario", aplicadas[5]);
             Assert.Equal(0, await db.Avisos.CountAsync());
             Assert.Equal(0, await db.Eventos.CountAsync());
             Assert.Equal(0, await db.Materiais.CountAsync());
@@ -313,15 +314,18 @@ public class MigrationsTests
                 var inicial = legado.Database.GetMigrations().First(m => m.EndsWith("_Inicial"));
                 await legado.GetService<IMigrator>().MigrateAsync(inicial);
                 await legado.Database.ExecuteSqlRawAsync("DROP TABLE \"__EFMigrationsHistory\"");
-                legado.Usuarios.Add(new Usuario { Nome = "Secretaria Legada", Email = "legado@teologia.local", SenhaHash = "hash", Papel = Papel.Admin });
-                await legado.SaveChangesAsync();
+                // Inserção por SQL cru só com as colunas da migration Inicial:
+                // o modelo atual já tem TokenVersao, que o banco legado não tem.
+                await legado.Database.ExecuteSqlRawAsync(
+                    "INSERT INTO \"Usuarios\" (\"Nome\", \"Email\", \"SenhaHash\", \"Papel\", \"TotpAtivado\", \"CriadoEm\") VALUES ('Secretaria Legada', 'legado@teologia.local', 'hash', 0, 0, '2026-01-01 00:00:00')");
             }
 
             await using var db = CriarContexto(arquivo);
             await BancoSetup.InicializarAsync(db);
             var aplicadas = (await db.Database.GetAppliedMigrationsAsync()).ToList();
-            Assert.Equal(5, aplicadas.Count);
+            Assert.Equal(6, aplicadas.Count);
             Assert.Equal(1, await db.Usuarios.CountAsync()); // dado antigo preservado
+            Assert.Equal(0, (await db.Usuarios.FirstAsync()).TokenVersao); // coluna nova nasce zerada
             Assert.Equal(0, await db.Avisos.CountAsync());   // tabelas novas criadas
             Assert.Equal(0, await db.CodigosRecuperacao2fa.CountAsync());
             Assert.Equal(0, await db.LembretesCobranca.CountAsync());

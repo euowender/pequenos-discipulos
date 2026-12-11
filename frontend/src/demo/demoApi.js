@@ -762,6 +762,14 @@ function registroAlunoDemo(corpo) {
 
 // ---------- roteador da API demo ----------
 
+// Contas públicas da demonstração (só existem no modo demo; o build de
+// produção nem inclui este módulo).
+export const CONTAS_DEMO = [
+  { rotulo: 'Família (Maria Clara)', email: 'maria@teologia.local', senha: 'aluno123' },
+  { rotulo: 'Professor (Pr. Daniel)', email: 'professor@teologia.local', senha: 'prof123' },
+  { rotulo: 'Secretaria (Admin, com 2FA demo)', email: 'admin@teologia.local', senha: 'admin123' },
+];
+
 export async function apiDemo(caminho, opcoes = {}, token = null) {
   const url = new URL(String(caminho), 'http://demo.local');
   const rota = url.pathname;
@@ -796,6 +804,15 @@ export async function apiDemo(caminho, opcoes = {}, token = null) {
     return { token: tokenDemo(usuario), nome: usuario.nome, papel: usuario.papel };
   }
   if (metodo === 'GET' && rota === '/api/auth/eu') return clonar(mapearUsuario(exigirUsuario(token)));
+  if (metodo === 'POST' && rota === '/api/auth/trocar-senha') {
+    const usuario = exigirUsuario(token);
+    if (corpo.senhaAtual !== usuario.senha) throw erro('A senha atual não confere.');
+    if (String(corpo.novaSenha || '').length < 8) throw erro('A nova senha deve ter ao menos 8 caracteres.');
+    if (corpo.novaSenha === usuario.senha) throw erro('A nova senha precisa ser diferente da atual.');
+    usuario.senha = corpo.novaSenha;
+    return { token: tokenDemo(usuario), nome: usuario.nome, papel: usuario.papel };
+  }
+  if (metodo === 'POST' && rota === '/api/auth/logout') { exigirUsuario(token); return { ok: true }; }
 
   const usuario = exigirUsuario(token);
   const visiveis = turmasVisiveis(usuario);
@@ -1276,6 +1293,8 @@ export async function apiDemo(caminho, opcoes = {}, token = null) {
     exigirPapel(usuario, 'Aluno');
     const aluno = estado.alunos.find((a) => a.id === usuario.alunoId);
     if (!aluno) throw erro('Aluno não encontrado.');
+    if (!corpo.senhaAtual) throw erro('Informe sua senha atual para salvar o contato.');
+    if (corpo.senhaAtual !== usuario.senha) throw erro('A senha atual não confere. Confira e tente de novo.');
     const email = String(corpo.email || '').trim().toLowerCase();
     const telefone = String(corpo.telefone || '').replace(/\D/g, '');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw erro('Confira o e-mail: falta o @ ou o final (ex.: familia@email.com).');

@@ -476,7 +476,7 @@ describe('demoApi — contratos da revisão sênior', () => {
 
   it('família atualiza e-mail e telefone do perfil', async () => {
     const token = await loginFamilia();
-    const atualizado = await put('/api/aluno/perfil', { email: 'nova-familia@exemplo.com', telefone: '11977776666' }, token);
+    const atualizado = await put('/api/aluno/perfil', { email: 'nova-familia@exemplo.com', telefone: '11977776666', senhaAtual: 'aluno123' }, token);
     expect(atualizado.email).toBe('nova-familia@exemplo.com');
     expect(atualizado.telefone).toBe('11977776666');
     const perfil = await get('/api/aluno/perfil', token);
@@ -487,8 +487,19 @@ describe('demoApi — contratos da revisão sênior', () => {
 
   it('perfil recusa e-mail inválido e e-mail de outra conta', async () => {
     const token = await loginFamilia();
-    await expect(put('/api/aluno/perfil', { email: 'invalido', telefone: '' }, token)).rejects.toThrow(/e-mail/i);
-    await expect(put('/api/aluno/perfil', { email: 'joao@teologia.local', telefone: '' }, token)).rejects.toThrow(/já está em uso/);
+    await expect(put('/api/aluno/perfil', { email: 'invalido', telefone: '', senhaAtual: 'aluno123' }, token)).rejects.toThrow(/e-mail/i);
+    await expect(put('/api/aluno/perfil', { email: 'joao@teologia.local', telefone: '', senhaAtual: 'aluno123' }, token)).rejects.toThrow(/já está em uso/);
+    await expect(put('/api/aluno/perfil', { email: 'nova-familia@exemplo.com', telefone: '', senhaAtual: 'errada' }, token)).rejects.toThrow(/senha atual não confere/i);
+  });
+
+  it('trocar senha exige a atual e a nova vale no login', async () => {
+    const token = await loginFamilia();
+    await expect(post('/api/auth/trocar-senha', { senhaAtual: 'errada', novaSenha: 'nova-senha-456' }, token)).rejects.toThrow(/não confere/);
+    const r = await post('/api/auth/trocar-senha', { senhaAtual: 'aluno123', novaSenha: 'nova-senha-456' }, token);
+    expect(r.token).toBeTruthy();
+    await expect(post('/api/auth/login', { email: 'maria@teologia.local', senha: 'aluno123' })).rejects.toThrow(/inválidos/);
+    const relogin = await post('/api/auth/login', { email: 'maria@teologia.local', senha: 'nova-senha-456' });
+    expect(relogin.token).toBeTruthy();
   });
 
   it('mensalidades da família incluem a forma de pagamento', async () => {

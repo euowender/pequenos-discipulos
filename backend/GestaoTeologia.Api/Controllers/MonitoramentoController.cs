@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using GestaoTeologia.Api.Infra;
+using GestaoTeologia.Api.Servicos;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,9 +17,14 @@ public class MonitoramentoController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IConfiguration _config;
+    private readonly LimiteMonitoramentoPorIp _limite;
 
-    public MonitoramentoController(AppDbContext db, IConfiguration config)
-    { _db = db; _config = config; }
+    public MonitoramentoController(AppDbContext db, IConfiguration config, LimiteMonitoramentoPorIp limite)
+    { _db = db; _config = config; _limite = limite; }
+
+    private string IpAtual => Servicos.AuditoriaAcessoService.ExtrairIp(
+        Request.Headers["X-Forwarded-For"].ToString(),
+        Request.HttpContext.Connection.RemoteIpAddress?.ToString());
 
     private bool SegredoValido()
     {
@@ -36,7 +42,16 @@ public class MonitoramentoController : ControllerBase
     [HttpGet("acessos")]
     public async Task<IActionResult> Acessos([FromQuery] int desdeId = 0, [FromQuery] int limite = 100)
     {
-        if (!SegredoValido()) return Unauthorized(new { erro = "Segredo de monitoramento inválido." });
+        // Chutar o segredo tem teto por IP: 10 erros em 10 minutos bloqueiam.
+        if (_limite.Bloqueado(IpAtual))
+            return StatusCode(429, new { erro = "Muitas tentativas. Aguarde alguns minutos." });
+        if (!SegredoValido())
+        {
+            if (_limite.Registrar(IpAtual))
+                return StatusCode(429, new { erro = "Muitas tentativas. Aguarde alguns minutos." });
+            return Unauthorized(new { erro = "Segredo de monitoramento inválido." });
+        }
+        _limite.Limpar(IpAtual);
         limite = Math.Clamp(limite, 1, 500);
         var acessos = await _db.RegistrosAcesso
             .Where(r => r.Id > desdeId)

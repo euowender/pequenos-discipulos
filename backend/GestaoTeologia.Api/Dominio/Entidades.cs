@@ -21,6 +21,9 @@ public class Usuario
     public Professor? Professor { get; set; }
     public string? TotpSecretCriptografado { get; set; }
     public bool TotpAtivado { get; set; }
+    /// Versão do token: sobe a cada troca de senha/logout e invalida os
+    /// tokens emitidos antes (o claim "tv" precisa bater com este valor).
+    public int TokenVersao { get; set; }
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
 }
 

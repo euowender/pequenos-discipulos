@@ -5,7 +5,7 @@ import {
   frequenciaPercentual, formatarPercentual, mascaraCpf, mascaraTelefone, nomeDoMes,
   resumoMensalidades, rotuloSituacaoNota, situacaoNota, telefoneValido,
 } from '../util.js';
-import { EstadoCarregando, EstadoErro, EstadoVazio, SeloStatusMensalidade } from './compartilhados.jsx';
+import { EstadoCarregando, EstadoErro, EstadoVazio, SeloStatusMensalidade, FormularioTrocarSenha } from './compartilhados.jsx';
 import { VERSICULO, VERSICULO_REF, CONTATO_SECRETARIA } from '../marca.js';
 import pomba400 from '../assets/otimizadas/pomba-oliveira-400.webp.b64';
 import pomba640 from '../assets/otimizadas/pomba-oliveira-640.webp.b64';
@@ -216,7 +216,7 @@ export function MensalidadesAluno() {
 export function PerfilAluno() {
   const [perfil, setPerfil] = useState(null);
   const [erro, setErro] = useState('');
-  const [form, setForm] = useState({ email: '', telefone: '' });
+  const [form, setForm] = useState({ email: '', telefone: '', senhaAtual: '' });
   const [errosForm, setErrosForm] = useState({});
   const [msg, setMsg] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -224,7 +224,7 @@ export function PerfilAluno() {
   const carregar = useCallback(() => {
     setErro(''); setPerfil(null);
     api('/api/aluno/perfil')
-      .then((p) => { setPerfil(p); setForm({ email: p.email || '', telefone: mascaraTelefone(p.telefone || '') }); })
+      .then((p) => { setPerfil(p); setForm({ email: p.email || '', telefone: mascaraTelefone(p.telefone || ''), senhaAtual: '' }); })
       .catch((e) => setErro(e.message));
   }, []);
   useEffect(carregar, [carregar]);
@@ -234,13 +234,14 @@ export function PerfilAluno() {
     const erros = {};
     if (!emailValido(form.email)) erros.email = 'Confira o e-mail: falta o @ ou o final (ex.: familia@email.com).';
     if (form.telefone.trim() && !telefoneValido(form.telefone)) erros.telefone = 'Confira o telefone: DDD + número, com 10 ou 11 dígitos.';
+    if (!form.senhaAtual) erros.senhaAtual = 'Informe sua senha atual para salvar o contato.';
     setErrosForm(erros);
     if (Object.keys(erros).length) return;
     setSalvando(true);
     try {
-      const atualizado = await put('/api/aluno/perfil', { email: form.email.trim(), telefone: form.telefone.replace(/\D/g, '') });
+      const atualizado = await put('/api/aluno/perfil', { email: form.email.trim(), telefone: form.telefone.replace(/\D/g, ''), senhaAtual: form.senhaAtual });
       setPerfil(atualizado);
-      setForm({ email: atualizado.email || '', telefone: mascaraTelefone(atualizado.telefone || '') });
+      setForm({ email: atualizado.email || '', telefone: mascaraTelefone(atualizado.telefone || ''), senhaAtual: '' });
       setMsg('Contato atualizado. A secretaria já vê o e-mail e o telefone novos.');
     } catch (err) { setErro(err.message); } finally { setSalvando(false); }
   }
@@ -274,8 +275,16 @@ export function PerfilAluno() {
             onChange={(e) => setForm({ ...form, telefone: mascaraTelefone(e.target.value) })} />
           {errosForm.telefone && <span id="erro-perfil-telefone" className="campo-erro">{errosForm.telefone}</span>}
         </label>
+        <label htmlFor="perfil-senha-atual">Sua senha atual (para confirmar que é você)
+          <input id="perfil-senha-atual" type="password" autoComplete="current-password" value={form.senhaAtual} aria-invalid={!!errosForm.senhaAtual}
+            aria-describedby={errosForm.senhaAtual ? 'erro-perfil-senha-atual' : undefined}
+            onChange={(e) => setForm({ ...form, senhaAtual: e.target.value })} required />
+          {errosForm.senhaAtual && <span id="erro-perfil-senha-atual" className="campo-erro">{errosForm.senhaAtual}</span>}
+        </label>
         <button className="primario" type="submit" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar contato'}</button>
       </form>
+
+      <FormularioTrocarSenha />
     </section>
   );
 }

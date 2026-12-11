@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { api, limparToken, lerToken } from './api.js';
+import { api, post, limparToken, lerToken } from './api.js';
 
 const AuthContext = createContext(null);
 
@@ -12,7 +12,12 @@ export function AuthProvider({ children }) {
     api('/api/auth/eu').then(setUsuario).catch(() => limparToken()).finally(() => setCarregando(false));
   }, []);
 
-  function sair() { limparToken(); setUsuario(null); }
+  async function sair() {
+    // Sair invalida o token no servidor (outras sessões caem junto);
+    // se a rede falhar, pelo menos o token local é apagado.
+    try { await post('/api/auth/logout', {}); } catch { /* segue para limpar local */ }
+    limparToken(); setUsuario(null);
+  }
 
   return <AuthContext.Provider value={{ usuario, setUsuario, sair, carregando }}>{children}</AuthContext.Provider>;
 }

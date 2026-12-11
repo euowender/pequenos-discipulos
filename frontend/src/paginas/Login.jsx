@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, post, salvarToken } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
 import { destinoPorPapel } from '../util.js';
 import { MARCA, SUBTITULO, TAGLINE, VERSICULO, VERSICULO_REF, CONTATO_SECRETARIA } from '../marca.js';
-import { CONTAS_DEMO, modoDemoAtivo } from '../demo/modoDemo.js';
+import { modoDemoAtivo } from '../demo/modoDemo.js';
 import { BannerDemo, AvisoServidorAcordando } from './compartilhados.jsx';
 import arcaFaixa from '../assets/otimizadas/arca-noe-faixa-960.webp.b64';
 import arca640 from '../assets/otimizadas/arca-noe-640.webp.b64';
@@ -44,6 +44,14 @@ export default function Login() {
   }
 
   const demo = modoDemoAtivo();
+  const [contasDemo, setContasDemo] = useState([]);
+  useEffect(() => {
+    // As contas públicas da demonstração vivem no módulo demo, que o
+    // build de produção nem inclui.
+    if (import.meta.env?.VITE_DEMO_MODE === '1' || import.meta.env?.VITE_DEMO_MODE === 'true') {
+      import('../demo/demoApi.js').then((m) => setContasDemo(m.CONTAS_DEMO)).catch(() => {});
+    }
+  }, []);
 
   return (
     <main className="centro pagina-suave">
@@ -59,7 +67,7 @@ export default function Login() {
             <h2>Explore a demonstração</h2>
             <p>Toque em um perfil para preencher o acesso de exemplo e depois em Entrar:</p>
             <div className="contas-demo-botoes">
-              {CONTAS_DEMO.map((conta) => (
+              {contasDemo.map((conta) => (
                 <button
                   key={conta.email}
                   type="button"
@@ -70,7 +78,7 @@ export default function Login() {
               ))}
             </div>
             <ul className="contas-demo-lista">
-              {CONTAS_DEMO.map((conta) => (
+              {contasDemo.map((conta) => (
                 <li key={conta.email}>{conta.email} · senha {conta.senha}</li>
               ))}
             </ul>

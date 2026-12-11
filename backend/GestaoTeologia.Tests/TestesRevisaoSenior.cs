@@ -340,7 +340,7 @@ public class TestesRevisaoSenior : IClassFixture<FabricaApi>, IAsyncLifetime
         var novoEmail = $"maria-{Guid.NewGuid():N}@teologia.local";
         var req = new HttpRequestMessage(HttpMethod.Put, "/api/aluno/perfil")
         {
-            Content = JsonContent.Create(new { email = novoEmail, telefone = "(11) 98765-4321" }),
+            Content = JsonContent.Create(new { email = novoEmail, telefone = "(11) 98765-4321", senhaAtual = "aluno123" }),
         };
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", maria);
         var resp = await _http.SendAsync(req);
@@ -356,7 +356,7 @@ public class TestesRevisaoSenior : IClassFixture<FabricaApi>, IAsyncLifetime
         // Telefone inválido é recusado com mensagem clara.
         var reqInvalido = new HttpRequestMessage(HttpMethod.Put, "/api/aluno/perfil")
         {
-            Content = JsonContent.Create(new { email = novoEmail, telefone = "123" }),
+            Content = JsonContent.Create(new { email = novoEmail, telefone = "123", senhaAtual = "aluno123" }),
         };
         reqInvalido.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenNovo);
         var respInvalido = await _http.SendAsync(reqInvalido);

@@ -5,9 +5,26 @@ namespace GestaoTeologia.Api.Infra;
 
 public static class Seed
 {
-    public static async Task AplicarAsync(AppDbContext db)
+    /// Senhas públicas de demonstração: só valem em desenvolvimento/teste.
+    /// Em produção, as senhas iniciais vêm das variáveis Seed__SenhaAdmin,
+    /// Seed__SenhaProfessor e Seed__SenhaAluno; sem elas (ou com as senhas
+    /// públicas), o seed se recusa a criar contas conhecidas pela internet.
+    private static readonly string[] SenhasPublicas = { "admin123", "prof123", "aluno123", "senha123", "12345678" };
+
+    public static async Task AplicarAsync(AppDbContext db, Microsoft.Extensions.Configuration.IConfiguration? config = null, bool producao = false)
     {
         if (await db.Usuarios.AnyAsync()) return;
+
+        var senhaAdmin = config?["Seed:SenhaAdmin"] ?? "admin123";
+        var senhaProfessor = config?["Seed:SenhaProfessor"] ?? "prof123";
+        var senhaAluno = config?["Seed:SenhaAluno"] ?? "aluno123";
+        if (producao && new[] { senhaAdmin, senhaProfessor, senhaAluno }
+                .Any(s => s.Length < 8 || SenhasPublicas.Contains(s)))
+        {
+            throw new InvalidOperationException(
+                "Seed de produção sem senhas seguras: defina Seed__SenhaAdmin, Seed__SenhaProfessor e Seed__SenhaAluno (8+ caracteres, diferentes das senhas públicas de demonstração) ou desligue Seed__Enabled.");
+        }
+
         var hoje = DateOnly.FromDateTime(DateTime.UtcNow);
 
         var professor = new Professor { Nome = "Pr. Daniel Souza", Email = "professor@teologia.local" };
@@ -35,11 +52,11 @@ public static class Seed
         db.Alunos.AddRange(alunos);
         await db.SaveChangesAsync();
 
-        var usuarioAdmin = new Usuario { Nome = "Secretaria", Email = "admin@teologia.local", SenhaHash = BCrypt.Net.BCrypt.HashPassword("admin123"), Papel = Papel.Admin };
-        var usuarioProfessor = new Usuario { Nome = professor.Nome, Email = professor.Email, SenhaHash = BCrypt.Net.BCrypt.HashPassword("prof123"), Papel = Papel.Professor, ProfessorId = professor.Id };
+        var usuarioAdmin = new Usuario { Nome = "Secretaria", Email = "admin@teologia.local", SenhaHash = BCrypt.Net.BCrypt.HashPassword(senhaAdmin), Papel = Papel.Admin };
+        var usuarioProfessor = new Usuario { Nome = professor.Nome, Email = professor.Email, SenhaHash = BCrypt.Net.BCrypt.HashPassword(senhaProfessor), Papel = Papel.Professor, ProfessorId = professor.Id };
         db.Usuarios.AddRange(usuarioAdmin, usuarioProfessor);
         foreach (var a in alunos)
-            db.Usuarios.Add(new Usuario { Nome = a.Nome, Email = a.Email, SenhaHash = BCrypt.Net.BCrypt.HashPassword("aluno123"), Papel = Papel.Aluno, AlunoId = a.Id });
+            db.Usuarios.Add(new Usuario { Nome = a.Nome, Email = a.Email, SenhaHash = BCrypt.Net.BCrypt.HashPassword(senhaAluno), Papel = Papel.Aluno, AlunoId = a.Id });
 
         var matriculas = alunos.Select(a => new Matricula { AlunoId = a.Id, TurmaId = turmaA.Id, DataMatricula = hoje.AddMonths(-2), DiaVencimento = 10 }).ToList();
         db.Matriculas.AddRange(matriculas);

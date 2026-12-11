@@ -8,7 +8,7 @@ Sistema de gestão para um curso de teologia infantil/juvenil: cadastro das cria
 
 É uma **demonstração interativa com dados fictícios**: o frontend roda 100% no navegador, sem backend no ar. Uma camada de dados mock em JavaScript (`frontend/src/demo/demoApi.js`) reproduz as regras da API real (média ponderada, visibilidade por turma, conquistas, evolução, mensalidades vencidas, exportações CSV geradas no navegador) com um conjunto de dados de exemplo — 9 crianças, 3 turmas, notas, frequências, avisos, eventos e os PDFs de materiais. Criar, editar e excluir funciona durante a visita; ao recarregar a página, os dados voltam ao estado inicial. Todas as telas exibem o banner "Versão de demonstração — dados fictícios".
 
-Contas de demonstração (também disponíveis como botões na tela de entrada):
+Contas da demonstração do Pages (dados fictícios, sem backend; também disponíveis como botões na tela de entrada). **Estas senhas são públicas e só valem na demonstração e no ambiente local de desenvolvimento — nunca em produção:**
 
 | Perfil | E-mail | Senha |
 |---|---|---|
@@ -55,11 +55,17 @@ flowchart LR
 - **Verificação em duas etapas (2FA TOTP) apenas para a secretaria (Admin):** professor e família entram direto com e-mail e senha, sem segundo fator. Para a conta da secretaria, no primeiro acesso, após a senha, o usuário escaneia um QR code (otpauth) ou digita a chave manual em um aplicativo autenticador (Google Authenticator, Authy) e confirma com um código de 6 dígitos. Nos acessos seguintes, a senha gera um desafio de curta duração (5 minutos) que não serve como token de acesso; só o código válido libera a sessão. Os endpoints de 2FA recusam contas que não sejam da secretaria (403).
 - TOTP padrão RFC 6238/4226 (HMAC-SHA1, janela de ±1 passo de 30 segundos), com comparação em tempo constante.
 - O segredo TOTP é armazenado **criptografado** com AES-256-GCM. A chave vem da variável `APP_ENCRYPTION_KEY` (Base64 de 32 bytes); sem ela, é derivada do segredo JWT via SHA-256.
-- Limite de 5 códigos errados por desafio; depois disso, o desafio é bloqueado (HTTP 429) e é preciso entrar novamente.
+- Limite de 5 códigos errados **por usuário** em 10 minutos (HTTP 429 por 10 minutos): fazer login de novo não zera o limite, para não abrir força bruta no código de 6 dígitos.
+- Limite de tentativas de login: 5 senhas erradas em 10 minutos bloqueiam a conta por 10 minutos e 30 falhas do mesmo IP bloqueiam o IP (HTTP 429). A resposta para e-mail inexistente é idêntica à de senha errada, inclusive no tempo (verificação fictícia de hash), para não enumerar contas.
+- **Troca de senha e saída com revogação:** cada conta troca a própria senha confirmando a atual (`POST /api/auth/trocar-senha`); trocar a senha ou sair (`POST /api/auth/logout`) sobe a versão do token no banco e invalida os tokens já emitidos. Trocar o e-mail de contato também exige a senha atual.
+- **Cadastro público contido:** no máximo 10 cadastros por hora e IP, e a recusa por e-mail/CPF já usados usa uma mensagem única, sem revelar qual dado já existe (não vira consulta pública de CPF de criança).
+- **Superfície reduzida em produção:** Swagger desligado fora de desenvolvimento, CORS restrito às origens do site, cabeçalhos de segurança (CSP, nosniff, anti-frame) e respostas da API sem cache. O build de produção do frontend não inclui o módulo de demonstração nem as contas públicas.
+- Exportações CSV neutralizam injeção de fórmula (células começando com `=`, `+`, `-` ou `@` são prefixadas para o Excel tratar como texto) e materiais só aceitam URL `http(s)` ou caminho interno.
+- **Códigos de recuperação do 2FA:** ao ativar o 2FA, a secretaria recebe 8 códigos de uso único (formato `XXXXX-XXXXX`), mostrados uma única vez e guardados apenas como hash SHA-256. Se o aplicativo autenticador for perdido, um código de recuperação libera a entrada (`POST /api/auth/2fa/recuperar`, também com limite de tentativas). A secretaria pode ver quantos restam (`GET /api/auth/2fa/codigos-restantes`) e gerar um conjunto novo confirmando com o código do autenticador (`POST /api/auth/2fa/codigos-regenerar`), o que invalida os anteriores.
 - O token de desafio fica apenas em memória no navegador (nunca em `localStorage`).
 - Isolamento por perfil: o aluno só enxerga os próprios dados e o professor só atua nas próprias turmas; ambos cobertos por testes.
 
-**Limitação honesta:** não há códigos de recuperação nesta etapa. Se a secretaria perder o aplicativo autenticador, o acesso exige reset assistido (limpar o segredo TOTP no banco).
+**Limitação honesta:** se a secretaria perder o aplicativo autenticador **e** todos os códigos de recuperação, o acesso exige reset assistido (limpar o segredo TOTP no banco).
 
 ## Regras de negócio
 
@@ -67,8 +73,9 @@ flowchart LR
 - Matrícula ativa duplicada do mesmo aluno na mesma turma é recusada (409).
 - Notas de 0 a 10, tipos prova e trabalho. **Média ponderada: prova 60% e trabalho 40%**; sem um dos tipos, usa-se a média simples do tipo presente.
 - Mensalidades geradas por competência (mês/ano) a partir do valor do curso, com dia de vencimento da matrícula; a geração é idempotente (não duplica competências).
-- Mensalidade pendente com vencimento passado é tratada como vencida e entra na lista de inadimplentes.
-- Pagamento registrado manualmente muda o status para paga; mensalidade paga não pode ser paga de novo nem cancelada.
+- Mensalidade pendente com vencimento passado é tratada como vencida e entra na lista de inadimplentes. A secretaria tem a inadimplência agrupada por aluno (`GET /api/mensalidades/inadimplentes/resumo`: total devido, desde quando e telefone/e-mail para contato) e a lista de mensalidades aceita busca por nome do aluno.
+- Pagamento registrado manualmente muda o status para paga; mensalidade paga não pode ser paga de novo nem cancelada. A data de pagamento não pode estar no futuro.
+- A família tem um resumo financeiro (`GET /api/aluno/mensalidades/resumo`): total vencido, total em aberto, próximo vencimento com os dias restantes e última mensalidade paga. O documento de cobrança mostra a situação real (a vencer, vencida há X dias ou paga em tal data).
 - **Conquistas da criança** (calculadas dos dados, sem tabela própria): *Primeiros passos* (primeira nota lançada), *Estrela nas notas* (média 9+ em alguma disciplina), *Presença fiel* (100% de presença no mês, com pelo menos 2 aulas) e *Crescendo* (média do mês maior que a do mês passado). Cada medalha mostra progresso, meta e uma frase de incentivo em linguagem simples.
 - **Versículo da semana:** lista fixa de 8 versículos com devocional familiar; o da semana é escolhido pela semana ISO do ano, igual para todas as famílias.
 - **Evolução:** média ponderada por disciplina agrupada por mês, para a família acompanhar o crescimento da criança.
@@ -94,7 +101,7 @@ npm install
 npm run dev
 ```
 
-Acesse `http://localhost:5173`. Em desenvolvimento, o banco SQLite é criado automaticamente e populado com dados de demonstração:
+Acesse `http://localhost:5173`. Em desenvolvimento local, o banco SQLite é criado automaticamente e populado com dados de demonstração (senhas públicas, só para a máquina local):
 
 | Perfil | E-mail | Senha |
 |---|---|---|
@@ -103,6 +110,10 @@ Acesse `http://localhost:5173`. Em desenvolvimento, o banco SQLite é criado aut
 | Aluno | maria@teologia.local | aluno123 |
 
 No primeiro acesso da conta da secretaria, o sistema pede a configuração do 2FA; professor e aluno entram direto.
+
+### Produção: senhas iniciais e rotação
+
+Em produção o seed **se recusa** a criar contas com as senhas públicas acima. Para subir um banco novo em produção, defina `Seed__SenhaAdmin`, `Seed__SenhaProfessor` e `Seed__SenhaAluno` (8+ caracteres) junto de `Seed__Enabled=true`, além de `Jwt__Secret` (32+ caracteres; sem ele a API nem sobe fora de desenvolvimento) e `APP_ENCRYPTION_KEY`. Bancos já populados não são reseados: para trocar as senhas das contas existentes, cada pessoa usa **Minha conta — trocar senha** dentro do sistema (a troca invalida as outras sessões). Antes de cadastrar crianças reais, troque as senhas de todas as contas de demonstração e desative/remova as contas de exemplo que não forem usadas.
 
 Testes:
 

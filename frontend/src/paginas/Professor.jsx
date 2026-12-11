@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, del, post } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
 import { dataLocalIso, formatarData, formatarNota, formatarPercentual, parseNota } from '../util.js';
-import { CartaoAviso, EstadoCarregando, EstadoErro, EstadoVazio } from './compartilhados.jsx';
+import { CartaoAviso, EstadoCarregando, EstadoErro, EstadoVazio, FormularioTrocarSenha } from './compartilhados.jsx';
 
 function hojeIso() { return dataLocalIso(); }
 
@@ -170,6 +170,7 @@ export function TurmasProfessor() {
   return (
     <section className="pagina-suave">
       <h2>Minhas turmas</h2>
+      <FormularioTrocarSenha />
       {carregandoTurmas && <EstadoCarregando texto="Carregando suas turmas…" />}
       {!carregandoTurmas && turmas.length > 0 && (
         <ul>{turmas.map((t) => <li key={t.id}>{t.nome} — {t.cursoNome} ({t.periodo})</li>)}</ul>

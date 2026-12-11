@@ -35,7 +35,13 @@ public record LembreteRequest(string? Canal);
 public record AtualizarPerfilAlunoRequest(
     [Required(ErrorMessage = "Confira o e-mail: falta o @ ou o final (ex.: familia@email.com).")]
     [EmailAddress(ErrorMessage = "Confira o e-mail: falta o @ ou o final (ex.: familia@email.com).")] string Email,
-    string? Telefone);
+    string? Telefone,
+    // Trocar o e-mail de acesso exige a senha atual: uma sessão aberta
+    // esquecida não pode virar troca de dono da conta.
+    [Required(ErrorMessage = "Informe sua senha atual para salvar o contato.")] string SenhaAtual);
+public record TrocarSenhaRequest(
+    [Required(ErrorMessage = "Informe a senha atual.")] string SenhaAtual,
+    [Required(ErrorMessage = "Informe a nova senha.")] [MinLength(8, ErrorMessage = "A nova senha deve ter ao menos 8 caracteres.")] string NovaSenha);
 
 public record AvisoRequest(
     [Required(ErrorMessage = "Título é obrigatório.")] string Titulo,

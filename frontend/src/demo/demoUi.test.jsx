@@ -39,7 +39,7 @@ describe('modo demo — telas', () => {
   it('login mostra banner de demonstração e as contas demo', async () => {
     renderApp();
     expect(await screen.findByText(/Versão de demonstração — dados fictícios/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Família \(Maria Clara\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Família \(Maria Clara\)/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Professor \(Pr\. Daniel\)/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Secretaria \(Admin, com 2FA demo\)/ })).toBeInTheDocument();
     expect(screen.getByText(/maria@teologia\.local · senha aluno123/)).toBeInTheDocument();

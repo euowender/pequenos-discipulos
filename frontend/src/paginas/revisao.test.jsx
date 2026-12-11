@@ -244,8 +244,9 @@ describe('Família — mensalidades, boletim e perfil', () => {
     expect(put).not.toHaveBeenCalled();
     fireEvent.change(email, { target: { value: 'novo@exemplo.com' } });
     fireEvent.change(screen.getByLabelText('Telefone (WhatsApp) do responsável'), { target: { value: '11977776666' } });
+    fireEvent.change(screen.getByLabelText(/Sua senha atual/), { target: { value: 'aluno123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar contato' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/api/aluno/perfil', { email: 'novo@exemplo.com', telefone: '11977776666' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/api/aluno/perfil', { email: 'novo@exemplo.com', telefone: '11977776666', senhaAtual: 'aluno123' }));
     expect(await screen.findByText(/Contato atualizado/)).toBeInTheDocument();
   });
 });

@@ -287,12 +287,17 @@ public class AlunoAreaController : BaseController
     }
 
     /// A família atualiza o próprio contato (e-mail de acesso e telefone/WhatsApp).
-    /// Nome, CPF e nascimento continuam só pela secretaria.
+    /// Nome, CPF e nascimento continuam só pela secretaria. A senha atual é
+    /// exigida: trocar o e-mail de acesso é trocar o dono da conta.
     [HttpPut("perfil")]
     public async Task<IActionResult> AtualizarPerfil(AtualizarPerfilAlunoRequest req)
     {
         var aluno = await _db.Alunos.FindAsync(AlunoIdAtual!.Value);
         if (aluno is null) return NotFound(new { erro = "Aluno não encontrado." });
+
+        var usuarioSenha = await _db.Usuarios.FirstOrDefaultAsync(u => u.AlunoId == aluno.Id);
+        if (usuarioSenha is null || !BCrypt.Net.BCrypt.Verify(req.SenhaAtual, usuarioSenha.SenhaHash))
+            return Unauthorized(new { erro = "A senha atual não confere. Confira e tente de novo." });
 
         var email = req.Email.Trim().ToLowerInvariant();
         var telefone = new string((req.Telefone ?? "").Where(char.IsDigit).ToArray());

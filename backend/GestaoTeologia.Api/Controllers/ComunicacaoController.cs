@@ -182,6 +182,13 @@ public class MateriaisController : BaseController
     {
         if (!Enum.TryParse<TipoMaterial>(req.Tipo, true, out var tipo))
             return (null, BadRequest(new { erro = "Tipo de material inválido (Pdf, Link, Video ou Outro)." }));
+        // Só endereço http/https ou caminho interno: "javascript:..." e
+        // afins viram link clicável na tela das famílias.
+        var url = req.Url.Trim();
+        var urlInterna = url.StartsWith('/') && !url.StartsWith("//");
+        var urlExterna = Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+        if (!urlInterna && !urlExterna)
+            return (null, BadRequest(new { erro = "URL inválida: use um endereço começando com http:// ou https://, ou um caminho interno começando com /." }));
         Turma? turma = null;
         if (req.TurmaId is int turmaId)
         {
@@ -192,7 +199,7 @@ public class MateriaisController : BaseController
         material.Titulo = req.Titulo;
         material.Descricao = req.Descricao ?? "";
         material.Tipo = tipo;
-        material.Url = req.Url;
+        material.Url = url;
         material.TurmaId = req.TurmaId;
         material.Turma = turma;
         return (material, null);
