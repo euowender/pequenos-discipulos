@@ -6,6 +6,7 @@ import { destinoPorPapel, emailValido, mascaraCpf, mascaraTelefone, telefoneVali
 import { definirDesafio } from './Login.jsx';
 import { BannerDemo } from './compartilhados.jsx';
 import criancas400 from '../assets/otimizadas/criancas-lendo-400.webp';
+import criancas640 from '../assets/otimizadas/criancas-lendo-640.webp';
 
 export default function Cadastro() {
   const [form, setForm] = useState({ nome: '', cpf: '', email: '', telefone: '', dataNascimento: '', senha: '', confirmaSenha: '' });
@@ -50,7 +51,7 @@ export default function Cadastro() {
   return (
     <main className="centro pagina-suave">
       <div className="cartao cartao-login">
-        <img className="ilustracao ilustracao-faixa" src={criancas400} sizes="(max-width: 520px) 92vw, 480px" alt="Crianças lendo um livro grande juntas sob uma árvore" />
+        <img className="ilustracao ilustracao-faixa" src={criancas640} srcSet={`${criancas400} 400w, ${criancas640} 640w`} sizes="(max-width: 520px) 92vw, 480px" alt="Crianças lendo um livro grande juntas sob uma árvore" />
         <h1>Criar conta da família</h1>
         <BannerDemo />
         <p>Cadastre os dados da criança. Depois, você acompanha as notas, a frequência e as mensalidades por aqui.</p>
