@@ -22,6 +22,7 @@ public class AppDbContext : DbContext
     public DbSet<Material> Materiais => Set<Material>();
     public DbSet<CodigoRecuperacao2fa> CodigosRecuperacao2fa => Set<CodigoRecuperacao2fa>();
     public DbSet<LembreteCobranca> LembretesCobranca => Set<LembreteCobranca>();
+    public DbSet<RegistroAcesso> RegistrosAcesso => Set<RegistroAcesso>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -34,6 +35,9 @@ public class AppDbContext : DbContext
         b.Entity<CodigoRecuperacao2fa>().HasOne(c => c.Usuario).WithMany().HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<LembreteCobranca>().HasIndex(l => new { l.MensalidadeId, l.RegistradoEm });
         b.Entity<LembreteCobranca>().HasOne(l => l.Mensalidade).WithMany().HasForeignKey(l => l.MensalidadeId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<RegistroAcesso>().HasIndex(r => r.CriadoEm);
+        b.Entity<RegistroAcesso>().HasIndex(r => new { r.Email, r.CriadoEm });
+        b.Entity<RegistroAcesso>().HasOne(r => r.Usuario).WithMany().HasForeignKey(r => r.UsuarioId).OnDelete(DeleteBehavior.SetNull);
         b.Entity<Curso>().Property(c => c.ValorMensalidade).HasPrecision(10, 2);
         b.Entity<Nota>().Property(n => n.Valor).HasPrecision(4, 2);
         b.Entity<Mensalidade>().Property(m => m.Valor).HasPrecision(10, 2);

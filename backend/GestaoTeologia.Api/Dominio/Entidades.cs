@@ -24,6 +24,26 @@ public class Usuario
     public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
 }
 
+/// Registro de auditoria de acesso: cada login bem-sucedido e cada tentativa
+/// falha viram uma linha, para o monitoramento avisar o dono quando uma das
+/// contas entrar. Guarda o IP de origem (primeiro endereço do
+/// X-Forwarded-For, para enxergar o visitante atrás do proxy da Vercel) e o
+/// navegador resumido; nenhum dado sensível além disso.
+public class RegistroAcesso
+{
+    public int Id { get; set; }
+    public int? UsuarioId { get; set; }
+    public Usuario? Usuario { get; set; }
+    public string Email { get; set; } = "";
+    public string Papel { get; set; } = "";
+    /// login, login_falha, 2fa_verificar, 2fa_ativar, 2fa_recuperar, 2fa_falha, registro
+    public string Tipo { get; set; } = "";
+    public bool Sucesso { get; set; }
+    public string Ip { get; set; } = "";
+    public string AgenteUsuario { get; set; } = "";
+    public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
+}
+
 /// Código de recuperação do 2FA (apenas secretaria): guardado como hash SHA-256,
 /// de uso único. Permite entrar se o aplicativo autenticador for perdido.
 public class CodigoRecuperacao2fa

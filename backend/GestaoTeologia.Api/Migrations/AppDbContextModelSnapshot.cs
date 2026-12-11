@@ -445,6 +445,54 @@ namespace GestaoTeologia.Api.Migrations
                     b.ToTable("Professores");
                 });
 
+            modelBuilder.Entity("GestaoTeologia.Api.Dominio.RegistroAcesso", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AgenteUsuario")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Ip")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Papel")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Sucesso")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CriadoEm");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.HasIndex("Email", "CriadoEm");
+
+                    b.ToTable("RegistrosAcesso");
+                });
+
             modelBuilder.Entity("GestaoTeologia.Api.Dominio.Turma", b =>
                 {
                     b.Property<int>("Id")
@@ -655,6 +703,16 @@ namespace GestaoTeologia.Api.Migrations
                     b.Navigation("Aluno");
 
                     b.Navigation("Disciplina");
+                });
+
+            modelBuilder.Entity("GestaoTeologia.Api.Dominio.RegistroAcesso", b =>
+                {
+                    b.HasOne("GestaoTeologia.Api.Dominio.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("GestaoTeologia.Api.Dominio.Turma", b =>
