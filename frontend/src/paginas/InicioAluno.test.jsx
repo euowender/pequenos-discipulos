@@ -6,7 +6,7 @@ import InicioAluno, { fraseEvolucao } from './InicioAluno.jsx';
 import { Medalha } from './compartilhados.jsx';
 import { api } from '../api.js';
 
-vi.mock('../api.js', () => ({ api: vi.fn() }));
+vi.mock('../api.js', () => ({ api: vi.fn(), assinarEsperaServidor: () => () => {} }));
 
 vi.mock('../AuthContext.jsx', () => ({
   useAuth: () => ({ usuario: { nome: 'Maria Clara', papel: 'Aluno' } }),

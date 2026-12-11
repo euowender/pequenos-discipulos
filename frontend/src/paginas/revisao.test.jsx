@@ -14,6 +14,7 @@ vi.mock('../api.js', () => ({
   patch: vi.fn(),
   del: vi.fn(),
   baixarCsv: vi.fn(),
+  assinarEsperaServidor: () => () => {},
 }));
 
 vi.mock('../AuthContext.jsx', () => ({

@@ -185,6 +185,7 @@ textarea:focus-visible { outline: 3px solid var(--primaria); outline-offset: 2px
 
 /* Modo demo (GitHub Pages) */
 .banner-demo { background: var(--primaria-suave); border: 1px dashed var(--primaria); color: var(--texto); padding: 10px 14px; border-radius: 12px; font-size: 14px; margin: 0 0 14px; }
+.aviso-acordando { background: var(--primaria-suave); border: 1px solid var(--primaria); color: var(--texto); padding: 10px 14px; border-radius: 12px; font-size: 14px; margin: 0 0 14px; }
 .cartao .banner-demo { margin: 0; }
 .contas-demo { background: var(--primaria-suave); border: 1px solid var(--borda); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .contas-demo h2 { margin: 0; font-size: 18px; color: var(--primaria); }
@@ -265,7 +266,7 @@ button.primario:disabled { background: var(--desabilitado-fundo); color: var(--d
 .historico-notas { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
 .detalhe-suave { color: var(--texto-secundario); font-size: 14px; }
 @media print {
-  .layout header, .layout nav, .banner-demo, .nao-imprimir { display: none !important; }
+  .layout header, .layout nav, .banner-demo, .aviso-acordando, .nao-imprimir { display: none !important; }
   body { background: #fff; }
   .cartao { box-shadow: none; }
 }

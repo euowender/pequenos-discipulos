@@ -13,7 +13,7 @@ import { MuralAluno, CalendarioAluno, MateriaisAluno } from './paginas/Familia.j
 import { TurmasProfessor as NotasProfessor } from './paginas/Professor.jsx';
 import { MARCA } from './marca.js';
 import { destinoPorPapel, rotuloPapel } from './util.js';
-import { BannerDemo } from './paginas/compartilhados.jsx';
+import { BannerDemo, AvisoServidorAcordando } from './paginas/compartilhados.jsx';
 
 function Layout({ children, links }) {
   const { usuario, sair } = useAuth();
@@ -46,6 +46,7 @@ function Layout({ children, links }) {
       </nav>
       <main>
         <BannerDemo />
+        <AvisoServidorAcordando />
         {children}
       </main>
     </div>

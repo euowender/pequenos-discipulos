@@ -1,6 +1,20 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { formatarData, formatarDataHora, percentualProgresso, rotuloStatusMensalidade, rotuloTipoEvento, rotuloTipoMaterial, rotuloPapel, urlPublica } from '../util.js';
 import { modoDemoAtivo, TEXTO_BANNER_DEMO } from '../demo/modoDemo.js';
+import { assinarEsperaServidor } from '../api.js';
+
+// Aviso enquanto o servidor gratuito acorda (primeira entrada do dia): a
+// chamada está sendo repetida sozinha, sem a pessoa precisar tocar de novo.
+export function AvisoServidorAcordando() {
+  const [aguardando, setAguardando] = useState(false);
+  useEffect(() => assinarEsperaServidor(setAguardando), []);
+  if (!aguardando) return null;
+  return (
+    <p className="aviso-acordando" role="status">
+      <strong>O servidor está acordando.</strong> Isso leva até um minuto na primeira entrada do dia. Aguarde, a gente continua sozinho…
+    </p>
+  );
+}
 
 const ROTULOS_PAPEL = { Admin: 'Secretaria', Professor: 'Professor(a)', Aluno: 'Família' };
 

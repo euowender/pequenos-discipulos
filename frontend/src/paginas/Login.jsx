@@ -5,7 +5,7 @@ import { useAuth } from '../AuthContext.jsx';
 import { destinoPorPapel } from '../util.js';
 import { MARCA, SUBTITULO, TAGLINE, VERSICULO, VERSICULO_REF, CONTATO_SECRETARIA } from '../marca.js';
 import { CONTAS_DEMO, modoDemoAtivo } from '../demo/modoDemo.js';
-import { BannerDemo } from './compartilhados.jsx';
+import { BannerDemo, AvisoServidorAcordando } from './compartilhados.jsx';
 import arcaFaixa from '../assets/otimizadas/arca-noe-faixa-960.webp.b64';
 import arca640 from '../assets/otimizadas/arca-noe-640.webp.b64';
 import arca960 from '../assets/otimizadas/arca-noe-960.webp.b64';
@@ -78,6 +78,7 @@ export default function Login() {
         )}
         <form onSubmit={entrar}>
           {erro && <p role="alert" className="erro">{erro}</p>}
+          <AvisoServidorAcordando />
           <label htmlFor="email">E-mail</label>
           <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
           <label htmlFor="senha">Senha</label>
