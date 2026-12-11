@@ -1,1 +1,1 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","rewrites":[{"destination":"https://BACKEND_PUBLIC_URL/api/:path*","source":"/api/:path*"},{"destination":"/index.html","source":"/((?!api/).*)"}]}
+{"$schema":"https://openapi.vercel.sh/vercel.json","rewrites":[{"destination":"https://pequenos-discipulos-api-e1de5.containers.snapdeploy.app/api/:path*","source":"/api/:path*"},{"destination":"/index.html","source":"/((?!api/).*)"}]}
